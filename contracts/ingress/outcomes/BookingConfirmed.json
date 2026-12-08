@@ -1,0 +1,11 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "BookingConfirmed",
+            "doctorName": "Айгуль Сериковна",
+            "slotAt": 1772424000000,
+            "clinicZone": "Asia/Almaty"
+        }
+    ]
+}

@@ -115,6 +115,7 @@ symptree/
 │       ├── core/                  # Handlers + IngressRenderer (semantic→chrome, VWRNDR)
 │       ├── outgoing/              # /bot-internal/outgoing (shared-secret gated, W03362/VWRNDR)
 │       └── client/                # CoreClient (M2: full surface against backend's /api/v1)
+├── contracts/                     # golden wire-contract fixtures, written by core's tests, decoded by every client (§ 3.2)
 └── admin-panel/                   # Vite + React + TS SPA, clinic-admin web UI (XKH348)
     ├── build.gradle.kts           # `base` + Exec tasks (npm ci/build/test) → part of ./gradlew build & test
     ├── package.json               # Node toolchain; no Kotlin/compile coupling, HTTP-only at runtime
@@ -422,6 +423,8 @@ Auth: clinic-admin (machine) = static API key per clinic (`X-API-Key` header; M2
 `messaging` posts every incoming platform update to `POST /api/v1/clinics/{slug}/bot/ingress`. Request body carries the normalized `IncomingMessage` (see `messaging/src/.../port/IncomingMessage.kt`).
 
 **The response is a semantic view model, not view artifacts (FR-VWRNDR).** The wire is a backend↔frontend contract carrying *semantic data* — `core` emits *what happened* as a typed `IngressResponse { lang, outcomes: List<IngressOutcome> }`, where each outcome is one of 15 named variants (`Welcome`, `LanguagePicker`, `GoalPrompt`, `NextQuestion`, `Reprompt`, `ButtonOnly`, `TreePicker`, `Conclusion`, `ConfirmSlot`, `NoSlots`, `BookingConfirmed`, `BookingContactClinic`, `NoAlgorithmMatch`, `LanguageChanged`, `LanguageNotAllowed`) carrying **concrete typed fields only**. `core` never emits a localization key, catalog key, finished chrome string, or view format. The one presentation `core` owns is **algorithm-tree text** (question/diagnosis/action/test names/option labels) — `core`-owned multilingual domain data, localized **by `core`** to the resolved session `lang` (carried in the envelope) and shipped as concrete strings. The frontend's `IngressRenderer` maps each variant to its **own** catalog keys, formats datetimes + selects urgency icons, and assembles the platform `OutgoingAction`s its `MessagingPort` replays.
+
+**The contract is pinned by golden fixtures.** `contracts/ingress/outcomes/<Variant>.json` holds one full response envelope per variant, as `core`'s serializer emits it. `core`'s `IngressContractFixturesTest` fails and rewrites a fixture whenever the emitted JSON differs from the committed file, and every client that mirrors the DTOs decodes every fixture strictly in its own tests (`messaging`: `port/IngressContractFixturesTest`), so a field removed or renamed in `core` fails a client build. `contracts/README.md` states the workflow.
 
 The backend never holds a connection to Telegram or WhatsApp. The bot module owns all platform I/O **and all view concerns**.
 

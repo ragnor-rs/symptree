@@ -1,0 +1,35 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "ConfirmSlot",
+            "body": {
+                "urgency": "urgent",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "doctorName": "Айгуль Сериковна",
+            "slotAt": 1772424000000,
+            "slotEnd": 1772425800000,
+            "clinicZone": "Asia/Almaty"
+        },
+        {
+            "type": "ConfirmSlot",
+            "body": null,
+            "doctorName": "Айгуль Сериковна",
+            "slotAt": 1772424000000,
+            "slotEnd": 1772425800000,
+            "clinicZone": "Asia/Almaty"
+        }
+    ]
+}

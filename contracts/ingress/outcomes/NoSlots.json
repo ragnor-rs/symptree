@@ -1,0 +1,32 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "NoSlots",
+            "body": {
+                "urgency": "urgent",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            }
+        },
+        {
+            "type": "NoSlots",
+            "body": {
+                "urgency": "urgent",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": []
+            }
+        }
+    ]
+}

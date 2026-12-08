@@ -1,0 +1,13 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "Welcome",
+            "goals": [
+                "symptom_consultation",
+                "appointment_booking",
+                "service_info"
+            ]
+        }
+    ]
+}

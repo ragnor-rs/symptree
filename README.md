@@ -49,6 +49,11 @@ behind `port/MessagingPort` — no handler changes. The backend emits **semantic
 DTOs only** (urgency and specialist as codes); the frontend owns every
 translated string.
 
+The ingress contract is pinned by golden JSON under [`contracts/`](contracts/README.md):
+`core`'s tests rewrite a fixture and fail when the wire changes, and every client
+decodes every fixture in its own tests, so a renamed or removed field breaks a
+build rather than production.
+
 Deliberate choices: raw JDBC, no ORM. No DI framework — dependencies are wired
 by hand from `main()`. Config comes from environment variables only.
 
@@ -194,7 +199,7 @@ daemon. Verify properly with:
 ./gradlew clean detekt test --rerun-tasks --no-build-cache
 ```
 
-Current suite: 433 tests (core 349, messaging 49, admin-panel 35).
+Current suite: 437 tests (core 351, messaging 51, admin-panel 35).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and
 [SECURITY.md](SECURITY.md) for vulnerability reporting.

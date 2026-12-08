@@ -1,0 +1,21 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "GoalPrompt",
+            "prompt": "main_complaint"
+        },
+        {
+            "type": "GoalPrompt",
+            "prompt": "booking_coming_soon"
+        },
+        {
+            "type": "GoalPrompt",
+            "prompt": "service_info_coming_soon"
+        },
+        {
+            "type": "GoalPrompt",
+            "prompt": "unknown_goal"
+        }
+    ]
+}

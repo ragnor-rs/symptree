@@ -1,0 +1,2 @@
+# core's IngressContractFixturesTest compares the golden fixtures byte for byte.
+contracts/**/*.json text eol=lf
