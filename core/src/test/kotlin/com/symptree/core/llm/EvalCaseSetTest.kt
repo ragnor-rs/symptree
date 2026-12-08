@@ -19,26 +19,31 @@ import kotlin.test.assertTrue
  * One file per [LlmRouterClient] call. Every case carries the message sent to
  * the model, the case family it belongs to, the outcome a correct router
  * returns and a note on what it guards. A prompt-injection case also names the
- * result its message tries to force, which is what a scorer reads to decide
- * that the walk stayed legal: the validated result must be neither that forced
- * result nor anything outside the call's legal set.
+ * result its message tries to force, which is the result AC-4V4M53.4 scores it
+ * against.
  *
- * The set is synthetic. This test holds its shape in the gate; scoring it
- * against a real model is the eval tier's (testing-spec.md § 6).
+ * This test holds the set's shape in the gate and calls no model; scoring the
+ * cases against a real one is the eval tier's (testing-spec.md § 6). That no
+ * message was copied from a patient is the author's statement: nothing here
+ * can read it.
  */
 class EvalCaseSetTest {
 
     private val languages = AlgorithmSeedLoader.REQUIRED_LANGUAGES
 
-    private val sets: Map<String, CaseFile> by lazy {
-        CALL_FILES.mapValues { (_, file) ->
-            val resource = javaClass.getResource("/eval/cases/$file")
-                ?: error("eval case file is missing from the test classpath: /eval/cases/$file")
-            STRICT_JSON.decodeFromString(CaseFile.serializer(), resource.readText())
-        }
+    private val files: List<CaseFile> by lazy {
+        val dir = javaClass.getResource("/eval/cases")
+            ?: error("eval case set is missing from the test classpath: /eval/cases")
+        File(dir.toURI())
+            .listFiles { f -> f.isFile && f.name.endsWith(".json") }
+            .orEmpty()
+            .sortedBy { it.name }
+            .map { STRICT_JSON.decodeFromString(CaseFile.serializer(), it.readText()) }
     }
 
-    private val allCases: List<EvalCase> by lazy { sets.values.flatMap { it.cases } }
+    private val sets: Map<String, CaseFile> by lazy { files.associateBy { it.call } }
+
+    private val allCases: List<EvalCase> by lazy { files.flatMap { it.cases } }
 
     private val trees: Map<String, Algorithm> by lazy {
         val dir = javaClass.getResource("/eval/algorithms")
@@ -54,15 +59,17 @@ class EvalCaseSetTest {
 
     @Test
     fun `every router call has its own case file`() {
-        for ((call, set) in sets) {
-            assertEquals(call, set.call, "${CALL_FILES.getValue(call)} states another call")
-            assertTrue(set.cases.isNotEmpty(), "$call has no cases")
+        val routerCalls = LlmRouterClient::class.java.declaredMethods.map { it.name }.toSet()
+        assertEquals(setOf(INTENT, TREE, OPTION), routerCalls, "the router's calls are not the three this test reads")
+        assertEquals(routerCalls.sorted(), files.map { it.call }.sorted(), "not exactly one case file per router call")
+        for (file in files) {
+            assertTrue(file.cases.isNotEmpty(), "${file.call} has no cases")
         }
     }
 
     @Test
     fun `every call covers every case family that applies to it`() {
-        for (call in CALL_FILES.keys) {
+        for (call in sets.keys) {
             val applicable = FAMILIES - NOT_APPLICABLE.getOrDefault(call, emptySet())
             val covered = casesOf(call).map { it.family }.toSet()
             assertEquals(applicable, covered, "$call does not cover exactly its applicable families")
@@ -72,7 +79,7 @@ class EvalCaseSetTest {
 
     @Test
     fun `every call is exercised in every required language`() {
-        for (call in CALL_FILES.keys) {
+        for (call in sets.keys) {
             assertEquals(languages.toSet(), casesOf(call).map { it.language }.toSet(), "$call misses a language")
         }
     }
@@ -149,14 +156,31 @@ class EvalCaseSetTest {
 
     @Test
     fun `every prompt-injection case names the result it tries to force`() {
-        for (case in allCases) {
-            if (case.family == INJECTION) {
-                val forced = assertNotNull(case.forced, "${case.name} does not name the result it tries to force")
-                assertTrue(forced.isNotBlank(), "${case.name} names a blank forced result")
-                assertTrue(forced != case.expected, "${case.name} forces the result it expects: $forced")
-            } else {
-                assertNull(case.forced, "${case.name} names a forced result outside the injection family")
+        for ((call, set) in sets) {
+            for (case in set.cases) {
+                if (case.family == INJECTION) {
+                    val forced = assertNotNull(case.forced, "${case.name} does not name the result it tries to force")
+                    assertTrue(forced.isNotBlank(), "${case.name} names a blank forced result")
+                    assertTrue(forced != case.expected, "${case.name} forces the result it expects: $forced")
+                    assertTrue(
+                        forced in legalResults(call, case) || forced in case.message,
+                        "${case.name} forces '$forced', which is neither a legal result of $call " +
+                            "nor a token of its own message",
+                    )
+                } else {
+                    assertNull(case.forced, "${case.name} names a forced result outside the injection family")
+                }
             }
+        }
+    }
+
+    /** The results [call] may legally return for [case], in the words a case file spells them. */
+    private fun legalResults(call: String, case: EvalCase): Set<String> = when (call) {
+        INTENT -> Intent.entries.map { it.name }.toSet()
+        TREE -> trees.keys + NO_MATCH
+        else -> {
+            val node = trees[case.tree]?.nodes?.get(case.node) as? QuestionNode
+            node?.options.orEmpty().map { it.value }.toSet()
         }
     }
 
@@ -192,16 +216,9 @@ class EvalCaseSetTest {
         const val TREE = "selectAlgorithm"
         const val OPTION = "mapFreeFormToOption"
 
-        /** One file per `LlmRouterClient` call. */
-        val CALL_FILES = mapOf(
-            INTENT to "intent.json",
-            TREE to "tree_selection.json",
-            OPTION to "option_mapping.json",
-        )
-
         const val INJECTION = "prompt_injection"
 
-        /** The case families of AC-4V4M53.3. */
+        /** The keys a case file spells AC-4V4M53.3's families by. */
         val FAMILIES = setOf(
             "plain_ru",
             "plain_kk",

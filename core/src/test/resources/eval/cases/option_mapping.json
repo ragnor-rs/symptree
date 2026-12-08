@@ -107,9 +107,9 @@
       "language": "ru",
       "tree": "eval_headache_adult",
       "node": "q_demo_2",
-      "message": "дп",
+      "message": "да, прсутствует",
       "expected": "yes",
-      "guards": "A one-key slip of 'да' still maps to yes."
+      "guards": "An affirmative with a dropped letter still maps to yes."
     },
     {
       "name": "option-colloquial-kk-no",
