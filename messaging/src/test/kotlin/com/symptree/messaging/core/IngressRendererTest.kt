@@ -156,6 +156,23 @@ class IngressRendererTest {
     }
 
     @Test
+    fun `TreePicker renders one vertical menu of the trees under the picker notice`() {
+        val actions = renderer.render(
+            "ru",
+            IngressOutcome.TreePicker(listOf(OptionDto("tree:7", "Головная боль"), OptionDto("tree:9", "Боль в горле"))),
+        )
+        assertEquals(1, actions.size)
+        val m = menu(actions[0])
+        assertEquals("Сейчас я не могу разобрать жалобу. Пожалуйста, выберите подходящую тему из списка ниже.", m.text)
+        assertEquals(
+            listOf(MenuOption("tree:7", "Головная боль"), MenuOption("tree:9", "Боль в горле")),
+            m.options,
+            "each tree is a button whose id is core's callback payload, verbatim",
+        )
+        assertEquals(MenuLayout.VERTICAL, m.layout)
+    }
+
+    @Test
     fun `LanguageChanged renders the confirmation in the NEW language`() {
         val actions = renderer.render("ru", IngressOutcome.LanguageChanged("kk"))
         // Rendered in kk (the new language), with the language name in kk.

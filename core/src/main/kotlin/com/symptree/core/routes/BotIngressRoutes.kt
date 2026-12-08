@@ -23,6 +23,9 @@ private data class BotIngressErrorResponse(val error: String, val detail: String
 
 private const val BOT_INGRESS_SECRET_HEADER = "X-API-Key"
 
+/** Callback payload prefix of a [IngressOutcomeDto.TreePicker] option: `tree:<algorithm id>`. */
+private const val TREE_CALLBACK_PREFIX = "tree:"
+
 /** The clinic's enabled goals offered on the welcome menu (M2: a fixed set). */
 private val WELCOME_GOALS = listOf(
     GoalKey.SYMPTOM_CONSULTATION,
@@ -43,6 +46,8 @@ private val WELCOME_GOALS = listOf(
  *  - Auth: shared-secret via the `X-API-Key` header. Missing/wrong → 401.
  *  - `/start` or empty payload → [IngressOutcomeDto.Welcome].
  *  - `callbackData = "goal:<id>"` → [IngressOutcomeDto.GoalPrompt].
+ *  - `callbackData = "tree:<id>"` before a tree is picked → starts that tree's
+ *    walk via `SessionService.pickAlgorithm` (AC-TXXAZG.2).
  *  - Any other text → drives `SessionService.applyStep` and maps its
  *    [StepResult] to one semantic [IngressOutcomeDto].
  *
@@ -150,6 +155,18 @@ fun Route.botIngressRoutes(
                     requestedLang = request.callbackData.removePrefix("lang:"),
                     sessionService = sessionService,
                 )
+                // AC-TXXAZG.2 — a tap on a TreePicker button starts the walk
+                // with no LLM call. Mid-walk the payload is a stale button and
+                // falls through to the ordinary step.
+                request.callbackData?.startsWith(TREE_CALLBACK_PREFIX) == true &&
+                    session.currentAlgorithmId == null -> renderStepResult(
+                    sessionService.pickAlgorithm(
+                        session,
+                        request.callbackData.removePrefix(TREE_CALLBACK_PREFIX).toLongOrNull(),
+                    ),
+                    lang,
+                    clinicZone(clinic),
+                )
                 request.callbackData?.startsWith("cta:") == true ->
                     // Booking-DISABLED fallback only (unreachable in the pilot,
                     // where BOOK_APPOINTMENT surfaces as ConfirmSlot). Same
@@ -225,6 +242,11 @@ private fun renderStepResult(
     is StepResult.ConclusionPrompt ->
         IngressOutcomeDto.Conclusion(conclusionBody(result.node, lang), result.node.clinicAction)
     is StepResult.NoAlgorithmMatch -> IngressOutcomeDto.NoAlgorithmMatch
+    is StepResult.TreePickerPrompt -> IngressOutcomeDto.TreePicker(
+        options = result.trees.map {
+            OptionDto(value = "$TREE_CALLBACK_PREFIX${it.algorithmId}", label = localize(it.name, lang))
+        },
+    )
     is StepResult.ConfirmSlot -> IngressOutcomeDto.ConfirmSlot(
         body = result.node?.let { conclusionBody(it, lang) },
         doctorName = result.doctorDisplayName,

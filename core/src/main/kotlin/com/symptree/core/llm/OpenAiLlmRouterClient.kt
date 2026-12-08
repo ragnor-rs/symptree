@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.time.Duration
 
 /**
  * AC-PWVTT4.5 — M2 default `LlmRouterClient` impl backed by OpenAI Chat
@@ -45,10 +46,16 @@ class OpenAiLlmRouterClient(
         apiKey: String,
         baseUrl: String = "https://api.openai.com/v1",
         model: String = DEFAULT_MODEL,
+        timeout: Duration = DEFAULT_TIMEOUT,
     ) : this(
         openAiClient = OpenAIOkHttpClient.builder()
             .apiKey(apiKey)
             .baseUrl(baseUrl)
+            // AC-TXXAZG.6 — a slow upstream must fail while the bot is still
+            // waiting for core, and is never retried within the request
+            // (AC-PWVTT4.9), so `SessionService` can fall back to buttons.
+            .timeout(timeout)
+            .maxRetries(0)
             .build(),
         model = model,
     )
@@ -290,6 +297,13 @@ class OpenAiLlmRouterClient(
 
     companion object {
         const val DEFAULT_MODEL: String = "gpt-4o-2024-08-06"
+
+        /**
+         * Upper bound on one LLM call. Journey entry makes two calls in one
+         * request and `messaging` waits 30 seconds for `core`, so two timed-out
+         * calls still leave time to answer with the button fallback.
+         */
+        val DEFAULT_TIMEOUT: Duration = Duration.ofSeconds(10)
         private const val NONE_SENTINEL: String = "none"
 
         private val jsonParser = Json {
