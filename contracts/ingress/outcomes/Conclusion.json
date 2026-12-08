@@ -1,0 +1,157 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "routine",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "book_appointment"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "routine",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "bypass_appointment"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "routine",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "recommend_pharmacy"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "routine",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "recommend_self_care"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "emergency",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "book_appointment"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "urgent",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "book_appointment"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "routine",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "book_appointment"
+        },
+        {
+            "type": "Conclusion",
+            "body": {
+                "urgency": "self_care",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": [
+                    {
+                        "name": "Общий анализ крови",
+                        "prep": "Натощак"
+                    },
+                    {
+                        "name": "МРТ головного мозга",
+                        "prep": null
+                    }
+                ]
+            },
+            "clinicAction": "book_appointment"
+        }
+    ]
+}

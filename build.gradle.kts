@@ -32,5 +32,14 @@ configure(subprojects.filter { it.name != "admin-panel" }) {
 
     tasks.withType<Test> {
         useJUnitPlatform()
+
+        // Golden wire-contract fixtures (contracts/README.md): core's tests keep
+        // them current, every client's tests decode them. Declared as an input
+        // so a changed fixture re-runs the tests that read it.
+        val contracts = rootProject.layout.projectDirectory.dir("contracts")
+        inputs.dir(contracts)
+            .withPropertyName("contracts")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        systemProperty("symptree.contracts.dir", contracts.asFile.absolutePath)
     }
 }

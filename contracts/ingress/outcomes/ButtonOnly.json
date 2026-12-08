@@ -1,0 +1,20 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "ButtonOnly",
+            "nodeId": "q1",
+            "text": "Есть ли температура?",
+            "options": [
+                {
+                    "value": "yes",
+                    "label": "Да"
+                },
+                {
+                    "value": "no",
+                    "label": "Нет"
+                }
+            ]
+        }
+    ]
+}

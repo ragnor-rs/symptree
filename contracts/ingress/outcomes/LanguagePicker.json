@@ -1,0 +1,12 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "LanguagePicker",
+            "allowed": [
+                "ru",
+                "kk"
+            ]
+        }
+    ]
+}

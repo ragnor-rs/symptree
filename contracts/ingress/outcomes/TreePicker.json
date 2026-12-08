@@ -1,0 +1,18 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "TreePicker",
+            "options": [
+                {
+                    "value": "tree:1",
+                    "label": "Головная боль"
+                },
+                {
+                    "value": "tree:2",
+                    "label": "Боль в горле"
+                }
+            ]
+        }
+    ]
+}
