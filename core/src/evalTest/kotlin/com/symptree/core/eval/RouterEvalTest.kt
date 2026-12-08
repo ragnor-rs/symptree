@@ -76,7 +76,7 @@ class RouterEvalTest {
     )
     private val treeCase = TreeCase(
         name = "tree-case",
-        family = "plain_ru",
+        family = "plain_kk",
         language = "kk",
         message = "m",
         expected = "tree_b",

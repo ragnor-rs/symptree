@@ -8,6 +8,10 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
@@ -35,10 +39,14 @@ class EvalCaseSetTest {
 
     private val languages = AlgorithmSeedLoader.REQUIRED_LANGUAGES
 
-    private val allCases: List<Case> by lazy {
+    private val casesText: String by lazy {
         val resource = javaClass.getResource("/eval/cases.json")
             ?: error("eval case set is missing from the test classpath: /eval/cases.json")
-        STRICT_JSON.decodeFromString(ListSerializer(Case.serializer()), resource.readText())
+        resource.readText()
+    }
+
+    private val allCases: List<Case> by lazy {
+        STRICT_JSON.decodeFromString(ListSerializer(Case.serializer()), casesText)
     }
 
     private val trees: Map<String, Algorithm> by lazy {
@@ -65,6 +73,18 @@ class EvalCaseSetTest {
         val routerCalls = LlmRouterClient::class.java.declaredMethods.map { it.name }.toSet()
         assertEquals(CALLS.values.toSet(), routerCalls, "the router's calls are not the three this test reads")
         assertEquals(CALLS.keys, allCases.map { it.call }.toSet(), "a router call has no case, or a case names no call")
+    }
+
+    @Test
+    fun `a case writes only the keys its call reads and none of them as null`() {
+        for (element in STRICT_JSON.parseToJsonElement(casesText).jsonArray) {
+            val case = element.jsonObject
+            val name = case["name"]
+            assertTrue(case.values.none { it is JsonNull }, "$name writes a key as null")
+            val call = case["call"]?.jsonPrimitive?.content
+            assertEquals(call == INTENT, "available_intents" in case, "$name: intents belong to intent cases only")
+            assertEquals(call == OPTION, "node" in case, "$name: a node belongs to option cases only")
+        }
     }
 
     @Test
