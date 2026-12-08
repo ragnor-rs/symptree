@@ -65,6 +65,8 @@ work_item:
     - admin-panel
     - database
     - infra
+    - mcp-gateway
+    - mobile-app
     at_least: 1
     at_most: 1
 statuses:
