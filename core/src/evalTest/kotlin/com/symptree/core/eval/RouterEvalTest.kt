@@ -67,6 +67,7 @@ class RouterEvalTest {
 
     private val intentCase = IntentCase(
         name = "intent-case",
+        family = "plain_ru",
         language = "ru",
         message = "m",
         availableIntents = setOf(Intent.SYMPTOM, Intent.BOOKING),
@@ -75,6 +76,7 @@ class RouterEvalTest {
     )
     private val treeCase = TreeCase(
         name = "tree-case",
+        family = "plain_kk",
         language = "kk",
         message = "m",
         expected = "tree_b",
@@ -82,6 +84,7 @@ class RouterEvalTest {
     )
     private val optionCase = OptionCase(
         name = "option-case",
+        family = "plain_ru",
         language = "ru",
         message = "m",
         node = QuestionNode(

@@ -200,7 +200,7 @@ daemon. Verify properly with:
 ./gradlew clean detekt test --rerun-tasks --no-build-cache
 ```
 
-Current suite: 437 tests (core 351, messaging 51, admin-panel 35).
+Current suite: 454 tests (core 368, messaging 51, admin-panel 35).
 
 ### LLM router eval
 
