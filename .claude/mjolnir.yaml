@@ -150,8 +150,8 @@ context:
     dir: $TMPDIR/symptree/artifacts
     committed: false
 ordering:
-  carrier: none
-  absent_reason: 'No ordering command: what is takeable next is the open version milestone plus the dependency graph between issues.'
+  carrier: command
+  command: python3 ~/Projects/mjolnir/plugins/mjolnir/scripts/close_out.py --queue
   record:
     carrier: grouping
     grouping: grouping
