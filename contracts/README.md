@@ -18,8 +18,10 @@ named `<Variant>.json`. Each file is a complete response envelope:
 ```
 
 A file's `outcomes` list holds only that variant, once per shape worth decoding:
-every enum token the variant carries, and each optional field both present and
-absent. Timestamps are epoch milliseconds.
+every enum token the variant carries, and each optional field both set and at
+its default. `core` encodes defaults, so a field at its default is still on the
+wire, as `null` or `[]`; no key is ever omitted. Timestamps are epoch
+milliseconds, and the files use LF line endings (`.gitattributes`).
 
 ## Who writes them
 

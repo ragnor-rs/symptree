@@ -34,12 +34,26 @@ configure(subprojects.filter { it.name != "admin-panel" }) {
         useJUnitPlatform()
 
         // Golden wire-contract fixtures (contracts/README.md): core's tests keep
-        // them current, every client's tests decode them. Declared as an input
-        // so a changed fixture re-runs the tests that read it.
-        val contracts = rootProject.layout.projectDirectory.dir("contracts")
-        inputs.dir(contracts)
-            .withPropertyName("contracts")
-            .withPathSensitivity(PathSensitivity.RELATIVE)
-        systemProperty("symptree.contracts.dir", contracts.asFile.absolutePath)
+        // them current, every client's tests decode them.
+        jvmArgumentProviders.add(ContractsDir(rootProject.layout.projectDirectory.dir("contracts")))
     }
+}
+
+/**
+ * Hands the contracts directory to a test JVM as `-Dsymptree.contracts.dir`.
+ * Only the fixture files are a task input, keyed by their path relative to the
+ * directory, so a changed fixture re-runs the tests that read it while the
+ * checkout's absolute path and the directory's prose stay out of the cache key.
+ * A missing directory is an empty input rather than a validation failure, so
+ * core's fixture test can still run and write it.
+ */
+class ContractsDir(
+    @get:Internal val dir: Directory,
+) : CommandLineArgumentProvider {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val fixtures: FileTree = dir.asFileTree.matching { include("**/*.json") }
+
+    override fun asArguments(): Iterable<String> =
+        listOf("-Dsymptree.contracts.dir=${dir.asFile.absolutePath}")
 }

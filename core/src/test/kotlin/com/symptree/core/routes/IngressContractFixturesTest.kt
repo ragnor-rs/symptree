@@ -1,5 +1,6 @@
 package com.symptree.core.routes
 
+import com.symptree.core.plugins.WireJson
 import com.symptree.core.symptomizer.ClinicAction
 import com.symptree.core.symptomizer.Urgency
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -29,11 +30,8 @@ import kotlin.test.fail
  */
 class IngressContractFixturesTest {
 
-    /** The server's wire settings (`plugins/Serialization.kt`), pretty-printed for diffs. */
-    private val json = Json {
-        prettyPrint = true
-        encodeDefaults = true
-    }
+    /** The server's own wire settings ([WireJson]), pretty-printed for readable diffs. */
+    private val json = Json(WireJson) { prettyPrint = true }
 
     private val fixturesDir: Path = Path.of(
         System.getProperty("symptree.contracts.dir")
@@ -146,7 +144,10 @@ class IngressContractFixturesTest {
                 clinicZone = "Asia/Almaty",
             ),
         ),
-        "NoSlots" to listOf(IngressOutcomeDto.NoSlots(body = body(Urgency.URGENT))),
+        "NoSlots" to listOf(
+            IngressOutcomeDto.NoSlots(body = body(Urgency.URGENT)),
+            IngressOutcomeDto.NoSlots(body = body(Urgency.URGENT).copy(tests = emptyList())),
+        ),
         "BookingConfirmed" to listOf(
             IngressOutcomeDto.BookingConfirmed(
                 doctorName = "Айгуль Сериковна",

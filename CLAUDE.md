@@ -36,6 +36,8 @@ symptree/
         ├── adapter/               # TelegramAdapter, WhatsAppAdapter
         ├── core/                  # State, UserSession, SessionManager
         └── client/                # CoreClient (HTTP)
+
+contracts/                         # golden wire-contract JSON: written by core's tests, decoded by every client
 ```
 
 The `messaging` module does NOT depend on `core`. They communicate over HTTP only. Each module produces its own `shadowJar` fat jar.
@@ -120,6 +122,7 @@ Branch types align with the Conventional Commits subjects below (`feat | fix | d
 - **File naming:** `<ClassName>Test.kt`
 - **Layout:** `src/test/kotlin/<same-package-as-src>/` (Gradle convention, not co-located)
 - **Coverage target:** TBD
+- **Wire contract:** a change to an ingress DTO in `core` fails `IngressContractFixturesTest`, which rewrites `contracts/ingress/outcomes/*.json`. Review the diff, update every client mirror (`messaging/.../port/IngressOutcome.kt`), and commit the regenerated fixtures in the same change. See `contracts/README.md`.
 
 ## DO NOT
 

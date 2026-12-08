@@ -18,6 +18,15 @@
                     }
                 ]
             }
+        },
+        {
+            "type": "NoSlots",
+            "body": {
+                "urgency": "urgent",
+                "diagnosis": "Головная боль напряжения",
+                "action": "Запишитесь к неврологу",
+                "tests": []
+            }
         }
     ]
 }
