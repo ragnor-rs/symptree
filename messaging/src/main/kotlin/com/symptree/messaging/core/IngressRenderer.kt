@@ -59,6 +59,13 @@ class IngressRenderer(private val catalog: MessageCatalog) {
                 layout = MenuLayout.VERTICAL,
             ),
         )
+        is IngressOutcome.TreePicker -> listOf(
+            OutgoingAction.SendMenu(
+                text = catalog.get("bot.symptom.tree_picker", lang),
+                options = outcome.options.toMenuOptions(),
+                layout = MenuLayout.VERTICAL,
+            ),
+        )
         is IngressOutcome.Reprompt -> {
             val reprompt = OutgoingAction.SendText(catalog.get("bot.symptom.reprompt.${outcome.reason.wire}", lang))
             if (outcome.options.isEmpty()) {

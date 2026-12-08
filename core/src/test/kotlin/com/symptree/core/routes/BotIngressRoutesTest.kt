@@ -173,6 +173,42 @@ class BotIngressRoutesTest {
         )
     }
 
+    // ---------- AC-TXXAZG.1/.2 — LLM down at journey entry: TreePicker, then a button pick ----------
+
+    @Test
+    fun `LLM down at entry emits a TreePicker instead of 500, and a tree tap starts the walk`() = testApplication {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-fallback-route")
+        val algorithmId = algorithmRepo.insert(simpleAlgorithm(), ingestedBy = "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+
+        installApp(FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout")))
+        val complaint = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
+            contentType(ContentType.Application.Json)
+            header("X-API-Key", "bot_test")
+            setBody(
+                """{"user": {"platform":"TELEGRAM","id":"tg-entry","languageCode":"ru"}, "text": "у меня болит голова"}""",
+            )
+        }
+        assertEquals(HttpStatusCode.OK, complaint.status, "an LLM outage at entry must not surface as an error")
+        val picker = complaint.bodyAsText()
+        assertTrue(picker.contains("\"TreePicker\""), "expected a TreePicker outcome; got $picker")
+        assertTrue(picker.contains("\"tree:$algorithmId\""), "the tree's button carries its pick payload; got $picker")
+        assertTrue(picker.contains("Тест"), "core localizes the tree name; got $picker")
+        assertFalse(picker.contains("internal_error"), "no error body; got $picker")
+
+        val tap = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
+            contentType(ContentType.Application.Json)
+            header("X-API-Key", "bot_test")
+            setBody(
+                """{"user": {"platform":"TELEGRAM","id":"tg-entry","languageCode":"ru"}, "callbackData": "tree:$algorithmId"}""",
+            )
+        }
+        assertEquals(HttpStatusCode.OK, tap.status)
+        val question = tap.bodyAsText()
+        assertTrue(question.contains("\"NextQuestion\""), "the tap starts the walk; got $question")
+        assertTrue(question.contains("Болит сейчас?"), "at the tree's entry question; got $question")
+    }
+
     // ---------- AC-VWRNDR.4 — Reprompt carries the semantic rejectReason only ----------
 
     @Test

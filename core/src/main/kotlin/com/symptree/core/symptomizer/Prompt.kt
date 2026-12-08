@@ -56,6 +56,16 @@ sealed interface StepResult {
     ) : StepResult
 
     /**
+     * AC-TXXAZG.1 — the LLM upstream was unavailable (threw) before a tree was
+     * picked. The bot should offer the clinic's enabled [trees] as buttons; a
+     * tap comes back through `SessionService.pickAlgorithm`, which starts the
+     * walk with no LLM call.
+     */
+    data class TreePickerPrompt(
+        val trees: List<TreeChoice>,
+    ) : StepResult
+
+    /**
      * AC-PWVTT4.8 — the LLM router could not match the user's complaint to
      * any of the clinic's enabled algorithms. The bot should surface a
      * "we don't have a flow for that yet" message and re-offer the welcome
@@ -108,4 +118,14 @@ sealed interface StepResult {
 data class PromptOption(
     val value: String,
     val label: Map<String, String>,
+)
+
+/**
+ * One enabled algorithm offered by [StepResult.TreePickerPrompt]: its database
+ * row id (what `SessionService.pickAlgorithm` takes back) and its multilingual
+ * display name from the algorithm's metadata.
+ */
+data class TreeChoice(
+    val algorithmId: Long,
+    val name: Map<String, String>,
 )

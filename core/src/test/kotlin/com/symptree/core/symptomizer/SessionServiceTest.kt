@@ -341,6 +341,129 @@ class SessionServiceTest {
         assertEquals(1, sickLlm.mapFreeFormToOptionCallCount, "LLM must not be retried within a single request")
     }
 
+    // ---------- AC-TXXAZG.1 / .2: LLM unavailable at journey entry → tree picker ----------
+
+    @Test
+    fun `AC-TXXAZG-1 pre-pick offers the enabled trees as buttons when the LLM throws (no retries)`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-fallback")
+        val enabledA = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_ea", "1.0.0"), "test")
+        val enabledB = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_eb", "1.0.0"), "test")
+        val disabled = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_ec", "1.0.0"), "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, enabledA, enabled = true)
+        clinicRepo.setAlgorithmEnabled(clinic.id, enabledB, enabled = true)
+
+        val sickLlm = FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout"))
+        val service = newService(llm = sickLlm)
+        val session = service.startOrResume(clinic.id, "telegram", "tg-entry-1", languageHint = "ru")
+
+        val result = service.applyStep(session, userText = "болит голова")
+
+        assertTrue(
+            result is StepResult.TreePickerPrompt,
+            "expected TreePickerPrompt when the LLM is down at entry, got ${result::class.simpleName}",
+        )
+        val offered = (result as StepResult.TreePickerPrompt).trees
+        assertEquals(setOf(enabledA, enabledB), offered.map { it.algorithmId }.toSet(), "exactly the enabled trees")
+        assertTrue(disabled !in offered.map { it.algorithmId }, "a tree the clinic has not enabled is never offered")
+        assertEquals(mapOf("ru" to "Тест", "kk" to "Тест"), offered.first().name, "each tree carries its name")
+        assertEquals(1, sickLlm.classifyIntentCallCount, "LLM must not be retried within a single request")
+        val reloaded = sessionRepo.findById(session.id) ?: fail("session must persist")
+        assertEquals(null, reloaded.currentAlgorithmId, "no tree is pinned until the patient picks one")
+        assertEquals("active", reloaded.status)
+    }
+
+    @Test
+    fun `AC-TXXAZG-1 pre-pick offers the tree picker when only algorithm selection throws`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-fallback-select")
+        val algorithmId = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_es", "1.0.0"), "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+
+        val service = newService(llm = FakeLlmRouterClient(throwOnSelect = java.io.IOException("upstream 503")))
+        val session = service.startOrResume(clinic.id, "telegram", "tg-entry-2", languageHint = "ru")
+
+        val result = service.applyStep(session, userText = "болит голова")
+
+        assertTrue(
+            result is StepResult.TreePickerPrompt,
+            "expected TreePickerPrompt when selection fails, got ${result::class.simpleName}",
+        )
+        assertEquals(listOf(algorithmId), (result as StepResult.TreePickerPrompt).trees.map { it.algorithmId })
+    }
+
+    @Test
+    fun `AC-TXXAZG-2 picking a tree from the buttons starts the same walk the LLM pick starts`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-pick")
+        val algorithmId = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_ep", "1.0.0"), "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+
+        // Reference: the walk a healthy LLM pick starts.
+        val healthy = newService(llm = FakeLlmRouterClient())
+        val viaLlm = healthy.startOrResume(clinic.id, "telegram", "tg-pick-llm", languageHint = "ru")
+        val llmResult = healthy.applyStep(viaLlm, userText = "болит")
+        val llmState = sessionRepo.findById(viaLlm.id) ?: fail("session must persist")
+
+        // The button pick, with the LLM down throughout.
+        val sickLlm = FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout"))
+        val sick = newService(llm = sickLlm)
+        val viaButton = sick.startOrResume(clinic.id, "telegram", "tg-pick-button", languageHint = "ru")
+        val buttonResult = sick.pickAlgorithm(viaButton, algorithmId)
+        val buttonState = sessionRepo.findById(viaButton.id) ?: fail("session must persist")
+
+        assertEquals(llmResult, buttonResult, "the same first prompt")
+        assertEquals(llmState.currentAlgorithmId, buttonState.currentAlgorithmId, "the same tree pinned")
+        assertEquals(llmState.currentNodeId, buttonState.currentNodeId, "the same entry node")
+        assertEquals("active", buttonState.status)
+        assertEquals(0, sickLlm.classifyIntentCallCount + sickLlm.selectAlgorithmCallCount, "a button pick calls no LLM")
+    }
+
+    @Test
+    fun `AC-TXXAZG-2 picking a tree the clinic has not enabled re-offers the picker and pins nothing`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-pick-bad")
+        val enabled = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_en", "1.0.0"), "test")
+        val notEnabled = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_ed", "1.0.0"), "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, enabled, enabled = true)
+
+        val service = newService()
+        val session = service.startOrResume(clinic.id, "telegram", "tg-pick-bad", languageHint = "ru")
+
+        for (bad in listOf(notEnabled, null)) {
+            val result = service.pickAlgorithm(session, bad)
+            assertTrue(
+                result is StepResult.TreePickerPrompt,
+                "picking $bad must re-offer the picker, got ${result::class.simpleName}",
+            )
+            assertEquals(listOf(enabled), (result as StepResult.TreePickerPrompt).trees.map { it.algorithmId })
+        }
+        val reloaded = sessionRepo.findById(session.id) ?: fail("session must persist")
+        assertEquals(null, reloaded.currentAlgorithmId, "a rejected pick pins no tree")
+    }
+
+    @Test
+    fun `AC-TXXAZG-3 a button tap mid-walk advances the walker with the LLM down and without calling it`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-tap-walk")
+        val algorithmId = algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_et", "1.0.0"), "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+
+        val sickLlm = FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout"))
+        val service = newService(llm = sickLlm)
+        var session = service.startOrResume(clinic.id, "telegram", "tg-tap", languageHint = "ru")
+        service.pickAlgorithm(session, algorithmId)
+        session = sessionRepo.findById(session.id) ?: fail("session must persist after the pick")
+
+        // q1 --no--> q2: the tap's payload is the option value itself.
+        val next = service.applyStep(session, userText = "no")
+        assertTrue(next is StepResult.NextPrompt, "a tap must advance, got ${next::class.simpleName}")
+        assertEquals("q2", (next as StepResult.NextPrompt).nodeId)
+        session = sessionRepo.findById(session.id) ?: fail("session must persist after the tap")
+        assertEquals("q2", session.currentNodeId)
+
+        // q2 --yes--> conclusion: the whole walk completes during the outage.
+        val end = service.applyStep(session, userText = "yes")
+        assertTrue(end is StepResult.ConclusionPrompt, "the walk must conclude, got ${end::class.simpleName}")
+        assertEquals("demo_emergency", (end as StepResult.ConclusionPrompt).node.id)
+        assertEquals(0, sickLlm.mapFreeFormToOptionCallCount, "a tap is never sent to the LLM")
+    }
+
     // ---------- multi-tenancy (FR Testing § + requirements §2.1) ----------
 
     @Test

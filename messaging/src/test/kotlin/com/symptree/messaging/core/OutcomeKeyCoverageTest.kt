@@ -49,6 +49,7 @@ class OutcomeKeyCoverageTest {
             add(IngressOutcome.Reprompt(it, text = "Q?", options = listOf(OptionDto("a", "A"))))
         }
         add(IngressOutcome.ButtonOnly("q1", "Q?", listOf(OptionDto("a", "A"))))
+        add(IngressOutcome.TreePicker(listOf(OptionDto("tree:1", "Tree"))))
         // Conclusion: every clinic action × every urgency (covers the icon keys).
         ClinicAction.entries.forEach { action ->
             Urgency.entries.forEach { urgency -> add(IngressOutcome.Conclusion(body(urgency), action)) }
