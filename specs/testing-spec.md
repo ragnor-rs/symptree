@@ -20,6 +20,7 @@ core/
 ├── src/test/kotlin/com/symptree/core/integration/BookingFlowIT.kt  # integration (Testcontainers)
 └── src/test/resources/
     ├── algorithms/headache-v2.json                                  # fixture trees
+    ├── eval/algorithms/eval_headache_adult-v1.0.0.json              # eval-only tree catalogue
     ├── hl7/SIU_S12_sample.txt                                       # recorded reference messages
     └── telegram/update_*.json                                       # Telegram update fixtures
 ```
@@ -102,6 +103,7 @@ Each fixture function has sensible defaults so tests stay readable; override onl
 ### 5.3 Recorded reference data
 
 - **Algorithm fixtures:** `src/test/resources/algorithms/<key>-v<version>.json` — the multilingual JSON tree per § 2.2 of technical-spec. Loaded directly in tests; no clinic_algorithms wiring unless the test exercises tenancy. M2 ships ≥3 fixtures (the ≥3 ported algorithms — pick during plan.md).
+- **Eval tree catalogue:** `core/src/test/resources/eval/algorithms/eval_<topic>_adult-v<version>.json` — the trees tree selection is scored against, one per complaint topic. The topic is carried by the tree's name (RU + KK) and category; every question and conclusion below it is the demo tree's placeholder text with no clinical meaning, and every answer option is a neutral yes/no. The trees are never seeded and never live under `core/src/main/resources/algorithms/`. `EvalTreeCatalogueTest` holds the catalogue to these rules in the gate.
 - **HL7v2 fixtures:** `src/test/resources/hl7/` carries reference SIU^S12 + ADT^A04 + ACK messages copied from a public HL7v2 test corpus. Codec tests round-trip: parse → re-serialize → byte-equal.
 - **Ingress contract fixtures:** `contracts/ingress/outcomes/<Variant>.json` at the repository root, outside every module, so clients in other languages read the same files. `core`'s `IngressContractFixturesTest` is their only writer: it encodes a sample of every outcome variant and fails, rewriting the file, when the committed fixture is stale. Each client decodes every fixture with unknown keys rejected and compares the re-encoded value with the file (`messaging`: `port/IngressContractFixturesTest`). The root build's `ContractsDir` argument provider hands the directory to every JVM test task as the `symptree.contracts.dir` system property and declares only its `*.json` files a task input, by relative path, so the checkout's location stays out of the build-cache key. See `contracts/README.md`.
 - **Telegram update fixtures:** `src/test/resources/telegram/update_*.json` — JSON-shaped `Update` objects (text message, callback query, etc.) recorded for replay through the bot's `TelegramAdapter` test layer. Tests use the kotlin-telegram-bot library's update model to deserialize.

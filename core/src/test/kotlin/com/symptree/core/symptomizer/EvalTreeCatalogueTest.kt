@@ -16,16 +16,19 @@ import kotlin.test.assertTrue
  */
 class EvalTreeCatalogueTest {
 
-    private val languages = setOf("ru", "kk")
+    private val languages = AlgorithmSeedLoader.REQUIRED_LANGUAGES
 
-    private val trees: List<Algorithm> by lazy {
+    private val treeFiles: List<File> by lazy {
         val dir = javaClass.getResource("/eval/algorithms")
             ?: error("eval tree catalogue is missing from the test classpath: /eval/algorithms")
         File(dir.toURI())
             .listFiles { f -> f.isFile && f.name.endsWith(".json") }
             .orEmpty()
             .sortedBy { it.name }
-            .map { AlgorithmJson.instance.decodeFromString(Algorithm.serializer(), it.readText()) }
+    }
+
+    private val trees: List<Algorithm> by lazy {
+        treeFiles.map { AlgorithmJson.instance.decodeFromString(Algorithm.serializer(), it.readText()) }
     }
 
     @Test
@@ -44,7 +47,7 @@ class EvalTreeCatalogueTest {
     }
 
     @Test
-    fun `every tree passes ingestion validation against RU+KK`() {
+    fun `every tree passes ingestion validation against the required languages`() {
         for (tree in trees) {
             AlgorithmIngestionValidator.validate(tree, languages)
         }
@@ -72,11 +75,21 @@ class EvalTreeCatalogueTest {
     }
 
     @Test
-    fun `no eval tree is shipped or seeded`() {
-        val shipped = AlgorithmTestFixtures.listFixtureFiles()
-            .map { AlgorithmJson.instance.decodeFromString(Algorithm.serializer(), it.readText()).algorithmId }
-            .toSet()
-        assertEquals(emptySet(), trees.map { it.algorithmId }.toSet() intersect shipped)
+    fun `every answer option is a neutral yes or no`() {
+        for (tree in trees) {
+            val labels = tree.nodes.values.filterIsInstance<QuestionNode>().flatMap { it.options }.map { it.label }
+            for (label in labels) {
+                assertTrue(label in NEUTRAL_LABELS, "${tree.algorithmId} carries a non-neutral option label: $label")
+            }
+        }
+    }
+
+    @Test
+    fun `no eval tree is seeded`() {
+        assertEquals(
+            emptySet(),
+            treeFiles.map { it.name }.toSet() intersect AlgorithmSeedLoader.KNOWN_ALGORITHMS.toSet(),
+        )
     }
 
     private companion object {
@@ -84,5 +97,11 @@ class EvalTreeCatalogueTest {
 
         /** The prefix the shipped demo tree puts on every question and conclusion text. */
         const val PLACEHOLDER_MARKER = "ДЕМО"
+
+        /** The only option labels the shipped demo tree uses. */
+        val NEUTRAL_LABELS = setOf(
+            mapOf("ru" to "Да", "kk" to "Иә"),
+            mapOf("ru" to "Нет", "kk" to "Жоқ"),
+        )
     }
 }
