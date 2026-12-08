@@ -1,0 +1,71 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "Reprompt",
+            "reason": "out_of_set",
+            "text": "Есть ли температура?",
+            "options": [
+                {
+                    "value": "yes",
+                    "label": "Да"
+                },
+                {
+                    "value": "no",
+                    "label": "Нет"
+                }
+            ]
+        },
+        {
+            "type": "Reprompt",
+            "reason": "low_confidence",
+            "text": "Есть ли температура?",
+            "options": [
+                {
+                    "value": "yes",
+                    "label": "Да"
+                },
+                {
+                    "value": "no",
+                    "label": "Нет"
+                }
+            ]
+        },
+        {
+            "type": "Reprompt",
+            "reason": "null_pick",
+            "text": "Есть ли температура?",
+            "options": [
+                {
+                    "value": "yes",
+                    "label": "Да"
+                },
+                {
+                    "value": "no",
+                    "label": "Нет"
+                }
+            ]
+        },
+        {
+            "type": "Reprompt",
+            "reason": "non_symptom_intent",
+            "text": "Есть ли температура?",
+            "options": [
+                {
+                    "value": "yes",
+                    "label": "Да"
+                },
+                {
+                    "value": "no",
+                    "label": "Нет"
+                }
+            ]
+        },
+        {
+            "type": "Reprompt",
+            "reason": "non_symptom_intent",
+            "text": null,
+            "options": []
+        }
+    ]
+}
