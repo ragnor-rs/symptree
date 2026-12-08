@@ -31,6 +31,8 @@ import java.time.Instant
  * AC-PWVTT4.3 (later fork): [setLanguage].
  * AC-PWVTT4.8 / .9 (later forks): [applyStep] including the
  * `ButtonOnlyPrompt` fallback when the LLM upstream throws.
+ * AC-TXXAZG.1 / .2: the `TreePickerPrompt` fallback when the LLM upstream
+ * throws before a tree is picked, and [pickAlgorithm].
  *
  * Dependencies are wired by hand from `main()` per CLAUDE.md "no DI" rule.
  */
@@ -145,6 +147,10 @@ class SessionService(
      * AC-PWVTT4.8 / .9 — drives a single walker step.
      *
      * Pre-pick (`session.currentAlgorithmId == null`):
+     *  0. If either [llm] call below throws, fall back to
+     *     [StepResult.TreePickerPrompt] listing the clinic's enabled trees
+     *     (AC-TXXAZG.1 — no retries within a single request); the tap comes
+     *     back through [pickAlgorithm].
      *  1. Classify intent via [llm]; validate with [RouterValidator.validateIntent].
      *  2. On rejection, return [StepResult.RepromptPrompt] and record the
      *     rejected attempt in `history`.
@@ -158,7 +164,9 @@ class SessionService(
      *
      * Mid-walk (`currentAlgorithmId != null && currentNodeId != null`):
      *  1. Load the algorithm tree, locate the current [QuestionNode].
-     *  2. Call [LlmRouterClient.mapFreeFormToOption]; if it throws, fall back
+     *  2. A reply equal to one of the node's option values (a button tap)
+     *     skips to step 4 with no LLM call (AC-TXXAZG.3). Otherwise call
+     *     [LlmRouterClient.mapFreeFormToOption]; if it throws, fall back
      *     to [StepResult.ButtonOnlyPrompt] (AC-PWVTT4.9 — no retries within a
      *     single request).
      *  3. Validate via [RouterValidator.validateOption]. On rejection, return
@@ -179,11 +187,17 @@ class SessionService(
 
     private suspend fun applyPrePickStep(session: Session, userText: String): StepResult {
         val availableIntents = setOf(Intent.SYMPTOM, Intent.BOOKING, Intent.FAQ, Intent.FALLBACK)
-        val classification = llm.classifyIntent(
-            userMessage = userText,
-            language = session.language,
-            availableIntents = availableIntents,
-        )
+        val classification = try {
+            llm.classifyIntent(
+                userMessage = userText,
+                language = session.language,
+                availableIntents = availableIntents,
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            return treePickerFallback(session, userText, stage = "intent", cause = e)
+        }
         val intent = try {
             RouterValidator.validateIntent(classification, availableIntents)
         } catch (rejected: LlmRejectedException) {
@@ -239,11 +253,17 @@ class SessionService(
                 category = algo.metadata.category,
             )
         }
-        val selection = llm.selectAlgorithm(
-            userMessage = userText,
-            language = session.language,
-            candidates = candidates,
-        )
+        val selection = try {
+            llm.selectAlgorithm(
+                userMessage = userText,
+                language = session.language,
+                candidates = candidates,
+            )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            return treePickerFallback(session, userText, stage = "selection", cause = e)
+        }
         val selectedId = RouterValidator.validateAlgorithmSelection(
             selection = selection,
             candidateIds = candidates.map { it.id }.toSet(),
@@ -264,8 +284,40 @@ class SessionService(
             )
             return StepResult.NoAlgorithmMatch
         }
-        val algorithm = algorithmRepo.findById(selectedId)
-            ?: error("algorithm $selectedId selected by LLM not found")
+        return enterAlgorithm(session, selectedId, userText, mapOf("llm_intent" to intent.name))
+    }
+
+    /**
+     * AC-TXXAZG.2 — start the walk on a tree the patient picked from the
+     * [StepResult.TreePickerPrompt] buttons. No LLM call is made. An id outside
+     * the clinic's enabled set (a stale or forged button, or `null` for an
+     * unparseable one) re-offers the picker and leaves the session unpicked.
+     */
+    fun pickAlgorithm(session: Session, algorithmId: Long?): StepResult {
+        if (algorithmId == null || algorithmId !in clinicRepo.findEnabledAlgorithmIds(session.clinicId)) {
+            appendTurn(
+                session = session,
+                turn = auditTurn(kind = "tree_pick_rejected", nodeId = "", userText = null),
+            )
+            val trees = enabledTrees(session.clinicId)
+            return if (trees.isEmpty()) StepResult.NoAlgorithmMatch else StepResult.TreePickerPrompt(trees)
+        }
+        return enterAlgorithm(session, algorithmId, userText = null, extras = mapOf("source" to "button"))
+    }
+
+    /**
+     * Pin [algorithmId] on the session at its entry node and return that node's
+     * prompt. The one way a walk starts, whether the LLM or a button picked the
+     * tree.
+     */
+    private fun enterAlgorithm(
+        session: Session,
+        algorithmId: Long,
+        userText: String?,
+        extras: Map<String, Any>,
+    ): StepResult {
+        val algorithm = algorithmRepo.findById(algorithmId)
+            ?: error("algorithm $algorithmId picked for session ${session.id} not found")
         val entryNode = Walker.entry(algorithm)
         appendTurn(
             session = session,
@@ -273,12 +325,9 @@ class SessionService(
                 kind = "pre_pick",
                 nodeId = entryNode.id,
                 userText = userText,
-                extras = mapOf(
-                    "llm_intent" to intent.name,
-                    "algorithm_id" to selectedId,
-                ),
+                extras = extras + ("algorithm_id" to algorithmId),
             ),
-            currentAlgorithmId = selectedId,
+            currentAlgorithmId = algorithmId,
             currentNodeId = entryNode.id,
         )
         return StepResult.NextPrompt(
@@ -287,6 +336,38 @@ class SessionService(
             options = entryNode.options.map { PromptOption(it.value, it.label) },
         )
     }
+
+    /**
+     * AC-TXXAZG.1 — the LLM upstream failed before a tree was picked: offer the
+     * clinic's enabled trees as buttons instead of letting the failure escape.
+     * No retries within a single request; the failure is recorded so admin
+     * tooling can surface a degraded-mode count.
+     */
+    private fun treePickerFallback(
+        session: Session,
+        userText: String,
+        stage: String,
+        cause: Exception,
+    ): StepResult {
+        val trees = enabledTrees(session.clinicId)
+        appendTurn(
+            session = session,
+            turn = auditTurn(
+                kind = "llm_unavailable",
+                nodeId = "",
+                userText = userText,
+                extras = mapOf("error" to cause.javaClass.simpleName, "stage" to stage),
+            ),
+        )
+        // A clinic with no enabled tree has nothing to pick from: the honest
+        // answer is the same one a healthy LLM matching nothing gives.
+        return if (trees.isEmpty()) StepResult.NoAlgorithmMatch else StepResult.TreePickerPrompt(trees)
+    }
+
+    private fun enabledTrees(clinicId: Long): List<TreeChoice> =
+        clinicRepo.findEnabledAlgorithmIds(clinicId).mapNotNull { id ->
+            algorithmRepo.findById(id)?.let { TreeChoice(algorithmId = id, name = it.metadata.name) }
+        }
 
     private suspend fun applyMidWalkStep(session: Session, userText: String): StepResult {
         val algorithmId = requireNotNull(session.currentAlgorithmId) {
@@ -300,54 +381,15 @@ class SessionService(
         val currentNode = algorithm.nodes[currentNodeId] as? QuestionNode
             ?: throw IllegalAlgorithmStateException(currentNodeId)
 
-        val mapping = try {
-            llm.mapFreeFormToOption(
-                userMessage = userText,
-                language = session.language,
-                node = currentNode,
-            )
-        } catch (ce: CancellationException) {
-            // Cooperative coroutine cancellation must propagate — never swallow it
-            // as an "LLM unavailable" event.
-            throw ce
-        } catch (e: Exception) {
-            // AC-PWVTT4.9 — LLM upstream unavailable; fall back to a button-only
-            // re-show of the current node. No retries within a single request.
-            // Record the failure so admin tooling can surface a degraded-mode count.
-            appendTurn(
-                session = session,
-                turn = auditTurn(
-                    kind = "llm_unavailable",
-                    nodeId = currentNodeId,
-                    userText = userText,
-                    extras = mapOf("error" to e.javaClass.simpleName),
-                ),
-            )
-            return StepResult.ButtonOnlyPrompt(
-                nodeId = currentNode.id,
-                text = currentNode.text,
-                options = currentNode.options.map { PromptOption(it.value, it.label) },
-            )
-        }
-
-        val pickedOption = try {
-            RouterValidator.validateOption(mapping, currentNode)
-        } catch (rejected: LlmRejectedException) {
-            appendTurn(
-                session = session,
-                turn = auditTurn(
-                    kind = "option_rejected",
-                    nodeId = currentNodeId,
-                    userText = userText,
-                    extras = mapOf("rejection_reason" to rejected.reason.name),
-                ),
-            )
-            return StepResult.RepromptPrompt(
-                nodeId = currentNode.id,
-                reason = rejected.reason,
-                options = currentNode.options.map { PromptOption(it.value, it.label) },
-                text = currentNode.text,
-            )
+        // AC-TXXAZG.3 — a reply that IS one of the node's option values (a
+        // button tap) advances the walker directly; only free text is mapped
+        // by the LLM, so a walk keeps moving on taps while the LLM is down.
+        val tapped = currentNode.options.firstOrNull { it.value == userText }?.value
+        val pickedOption = tapped ?: mapFreeText(session, userText, currentNode).let { mapped ->
+            when (mapped) {
+                is FreeTextMapping.Picked -> mapped.optionValue
+                is FreeTextMapping.Answered -> return mapped.result
+            }
         }
 
         return when (val walkResult = Walker.walk(algorithm, currentNodeId, pickedOption)) {
@@ -377,6 +419,75 @@ class SessionService(
                 userText = userText,
                 pickedOption = pickedOption,
                 node = walkResult.node,
+            )
+        }
+    }
+
+    /** What [mapFreeText] came back with: a validated option, or the prompt that answers the turn. */
+    private sealed interface FreeTextMapping {
+        data class Picked(val optionValue: String) : FreeTextMapping
+        data class Answered(val result: StepResult) : FreeTextMapping
+    }
+
+    /**
+     * Map a free-text reply onto one of [currentNode]'s options via the [llm]
+     * and validate the pick. An unavailable LLM answers the turn with
+     * [StepResult.ButtonOnlyPrompt] (AC-PWVTT4.9); a rejected pick answers it
+     * with [StepResult.RepromptPrompt].
+     */
+    private suspend fun mapFreeText(session: Session, userText: String, currentNode: QuestionNode): FreeTextMapping {
+        val currentNodeId = currentNode.id
+        val mapping = try {
+            llm.mapFreeFormToOption(
+                userMessage = userText,
+                language = session.language,
+                node = currentNode,
+            )
+        } catch (ce: CancellationException) {
+            // Cooperative coroutine cancellation must propagate — never swallow it
+            // as an "LLM unavailable" event.
+            throw ce
+        } catch (e: Exception) {
+            // AC-PWVTT4.9 — LLM upstream unavailable; fall back to a button-only
+            // re-show of the current node. No retries within a single request.
+            // Record the failure so admin tooling can surface a degraded-mode count.
+            appendTurn(
+                session = session,
+                turn = auditTurn(
+                    kind = "llm_unavailable",
+                    nodeId = currentNodeId,
+                    userText = userText,
+                    extras = mapOf("error" to e.javaClass.simpleName),
+                ),
+            )
+            return FreeTextMapping.Answered(
+                StepResult.ButtonOnlyPrompt(
+                    nodeId = currentNode.id,
+                    text = currentNode.text,
+                    options = currentNode.options.map { PromptOption(it.value, it.label) },
+                ),
+            )
+        }
+
+        return try {
+            FreeTextMapping.Picked(RouterValidator.validateOption(mapping, currentNode))
+        } catch (rejected: LlmRejectedException) {
+            appendTurn(
+                session = session,
+                turn = auditTurn(
+                    kind = "option_rejected",
+                    nodeId = currentNodeId,
+                    userText = userText,
+                    extras = mapOf("rejection_reason" to rejected.reason.name),
+                ),
+            )
+            FreeTextMapping.Answered(
+                StepResult.RepromptPrompt(
+                    nodeId = currentNode.id,
+                    reason = rejected.reason,
+                    options = currentNode.options.map { PromptOption(it.value, it.label) },
+                    text = currentNode.text,
+                ),
             )
         }
     }

@@ -78,19 +78,23 @@ curl -X POST http://localhost:8080/api/v1/clinics \
   -d '{"slug":"demo-clinic","name":"Demo Clinic","default_language":"ru",
        "allowed_languages":["ru","kk"],"admin_email":"admin@demo.test"}'
 
+#    A new clinic has no tree enabled. Enable the demo tree for it:
+curl -X POST http://localhost:8080/api/v1/clinics/demo-clinic/algorithms/symptom_demo_adult/enable \
+  -H "X-API-Key: $PLATFORM_ADMIN_API_KEY"
+
 # 5. Admin panel
 cd admin-panel && npm install && npm run dev     # http://localhost:5173
 ```
 
-**A real `OPENAI_API_KEY` is required to walk the tree.** `.env.example` ships a
-placeholder so core boots and the bot answers `/start`, but the first symptom
-complaint fails: entering a journey needs the LLM to pick which tree the
-complaint belongs to, and that call has no fallback — a bad key surfaces as
-`500 internal_error`. The documented button-only degradation covers only the
-*mid-tree* step (mapping a free-text reply onto the current node's options),
-which is what keeps an in-progress session alive if the LLM drops out. Core
-checks the variable is non-blank but never validates it, so there is no way to
-boot without *something* there.
+**A real `OPENAI_API_KEY` is required to understand free text.** `.env.example`
+ships a placeholder so core boots and the bot answers `/start`. With a bad key
+every LLM call fails and the bot runs in button-only mode: the first symptom
+complaint is answered with the clinic's enabled trees as buttons, picking one
+starts the walk, and tapping options walks it to a conclusion. A clinic with no
+tree enabled is told there is no scenario for the complaint. Typed replies are
+not understood until the key works. Each LLM call is given 10 seconds and is
+not retried, so a slow LLM degrades the same way as a failing one. Core checks the variable is non-blank
+but never validates it, so there is no way to boot without *something* there.
 
 To run the bot, add a [BotFather](https://t.me/botfather) token to `.env`
 (`TELEGRAM_BOT_TOKEN=`) and point it at the clinic:
@@ -190,7 +194,7 @@ daemon. Verify properly with:
 ./gradlew clean detekt test --rerun-tasks --no-build-cache
 ```
 
-Current suite: 422 tests (core 339, messaging 48, admin-panel 35).
+Current suite: 433 tests (core 349, messaging 49, admin-panel 35).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and
 [SECURITY.md](SECURITY.md) for vulnerability reporting.

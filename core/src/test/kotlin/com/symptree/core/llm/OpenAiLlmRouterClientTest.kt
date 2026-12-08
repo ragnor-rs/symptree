@@ -7,8 +7,11 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.jupiter.api.Test
+import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -109,6 +112,43 @@ class OpenAiLlmRouterClientTest {
         val asPort: LlmRouterClient = client
         @Suppress("USELESS_IS_CHECK")
         assertTrue(asPort is LlmRouterClient)
+    }
+
+    @Test
+    fun `AC-TXXAZG-6 a silent upstream fails within the timeout and is asked exactly once`() {
+        // The server accepts the connection and never answers.
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+
+        val client = OpenAiLlmRouterClient(
+            apiKey = "test",
+            baseUrl = server.url("/v1").toString(),
+            timeout = Duration.ofMillis(500),
+        )
+        val started = System.nanoTime()
+        val failure = assertFailsWith<Exception> {
+            runBlocking {
+                client.classifyIntent(
+                    userMessage = "у меня болит голова",
+                    language = "ru",
+                    availableIntents = setOf(Intent.SYMPTOM, Intent.BOOKING, Intent.FAQ, Intent.FALLBACK),
+                )
+            }
+        }
+        val elapsed = Duration.ofNanos(System.nanoTime() - started)
+
+        assertTrue(
+            failure !is kotlinx.coroutines.CancellationException,
+            "a timeout must surface as an ordinary failure the session layer catches, got ${failure::class}",
+        )
+        assertTrue(elapsed < Duration.ofSeconds(5), "the call must give up near its 500 ms bound, took $elapsed")
+        assertEquals(1, server.requestCount, "a timed-out call is not retried within the request")
+    }
+
+    @Test
+    fun `AC-TXXAZG-6 the default timeout leaves room for two calls inside the bot's wait for core`() {
+        // messaging's CoreClient waits 30 seconds; journey entry makes two LLM calls.
+        assertTrue(OpenAiLlmRouterClient.DEFAULT_TIMEOUT.multipliedBy(2) < Duration.ofSeconds(30))
     }
 
     private fun readFixture(name: String): String {

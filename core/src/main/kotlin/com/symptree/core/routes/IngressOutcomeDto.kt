@@ -157,6 +157,15 @@ internal sealed interface IngressOutcomeDto {
         val options: List<OptionDto>,
     ) : IngressOutcomeDto
 
+    /**
+     * LLM upstream unavailable before a tree was picked: offer the clinic's
+     * enabled trees. Each option's `value` is the callback payload that picks
+     * the tree; its `label` is the tree's localized name.
+     */
+    @Serializable
+    @SerialName("TreePicker")
+    data class TreePicker(val options: List<OptionDto>) : IngressOutcomeDto
+
     /** Terminal conclusion: domain [body] + the [clinicAction] surface. */
     @Serializable
     @SerialName("Conclusion")

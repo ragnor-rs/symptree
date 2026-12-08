@@ -137,6 +137,10 @@ sealed interface IngressOutcome {
     ) : IngressOutcome
 
     @Serializable
+    @SerialName("TreePicker")
+    data class TreePicker(val options: List<OptionDto>) : IngressOutcome
+
+    @Serializable
     @SerialName("Conclusion")
     data class Conclusion(
         val body: ConclusionBodyDto,

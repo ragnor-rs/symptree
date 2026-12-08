@@ -30,6 +30,8 @@ class FakeLlmRouterClient(
      */
     private val selectionResponse: AlgorithmSelection? = null,
     private val throwOnCall: Throwable? = null,
+    /** If non-null, only `selectAlgorithm` throws it; intent classification still answers. */
+    private val throwOnSelect: Throwable? = null,
 ) : LlmRouterClient {
 
     var classifyIntentCallCount: Int = 0
@@ -46,6 +48,7 @@ class FakeLlmRouterClient(
     ): AlgorithmSelection {
         selectAlgorithmCallCount += 1
         throwOnCall?.let { throw it }
+        throwOnSelect?.let { throw it }
         selectionResponse?.let { return it }
         // Default: pick the first candidate with high confidence (M2-simplification-equivalent).
         return AlgorithmSelection(
