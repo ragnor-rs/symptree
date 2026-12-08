@@ -1,6 +1,6 @@
 ---
 title: Button-only journey entry when the LLM is unavailable
-milestone: 0.4.0
+milestone: M3
 status: active
 archived_at: null
 id: fr_01M9B0GF844NQK6MMFHATXXAZG
@@ -18,11 +18,12 @@ References: requirements.md § 2.3 (LLM auxiliary contract, safe degradation); t
 
 ## Acceptance Criteria
 
-- AC-TXXAZG.1: When `LlmRouterClient.classifyIntent` or `LlmRouterClient.selectAlgorithm` throws (network error, 5xx, timeout) during the pre-pick step, `SessionService.applyStep` returns `StepResult.TreePickerPrompt` listing exactly the clinic's enabled algorithms, each with its id and multilingual name. No exception escapes, the LLM call is not retried within the request, the session stays active with no algorithm pinned, and an `llm_unavailable` turn is appended to `history`. The ingress route answers `200` with an `IngressOutcome.TreePicker` whose options carry a `tree:<algorithm id>` payload and the tree name localized by `core`; it never answers `500 internal_error` for an LLM outage.
+- AC-TXXAZG.1: When `LlmRouterClient.classifyIntent` or `LlmRouterClient.selectAlgorithm` throws (network error, 5xx, timeout) during the pre-pick step, `SessionService.applyStep` returns `StepResult.TreePickerPrompt` listing exactly the clinic's enabled algorithms, each with its id and multilingual name. No exception escapes, the LLM call is not retried within the request, the session stays active with no algorithm pinned, and an `llm_unavailable` turn is appended to `history`. The ingress route answers `200` with an `IngressOutcome.TreePicker` whose options carry a `tree:<algorithm id>` payload and the tree name localized by `core`; it never answers `500 internal_error` for an LLM outage. A clinic with no enabled algorithm has nothing to offer, so the same failure returns `StepResult.NoAlgorithmMatch` instead of an empty picker.
 - AC-TXXAZG.2: `SessionService.pickAlgorithm(session, algorithmId)` starts the walk on the picked tree with no LLM call: it pins the algorithm at its entry node and returns the same `StepResult.NextPrompt` an LLM pick of that tree returns. The ingress route routes a `tree:<id>` callback to it when the session has no algorithm pinned. An id outside the clinic's enabled set, or an unparseable one, re-offers the picker and pins nothing.
 - AC-TXXAZG.3: Mid-walk, a reply equal to one of the current node's option values advances the walker without calling the LLM. A walk entered through the tree picker runs to its conclusion on button taps while every LLM call fails.
 - AC-TXXAZG.4: `messaging` mirrors the `TreePicker` outcome and renders it as one vertical menu: the notice `bot.symptom.tree_picker` (present in every language bundle) above one button per tree, each button's id being `core`'s payload verbatim.
 - AC-TXXAZG.5: Tests drive journey entry with a failing `FakeLlmRouterClient` and assert the button fallback at the service and at the ingress route.
+- AC-TXXAZG.6: A slow LLM degrades like a failing one. `OpenAiLlmRouterClient` bounds every call with a request timeout (default 10 seconds) and makes no retry within a request. A timed-out call surfaces as an ordinary exception, not a coroutine cancellation, so the fallbacks above take it. Two timed-out calls fit inside the 30 seconds `messaging` waits for `core`.
 
 ## Technical Design
 
@@ -37,8 +38,9 @@ References: requirements.md § 2.3 (LLM auxiliary contract, safe degradation); t
 
 Per testing-spec.md. Specifically:
 
-- `SessionServiceTest`: both failing LLM calls produce the picker; the picker lists exactly the enabled trees; a button pick equals an LLM pick in prompt and session state; a non-enabled or unparseable id re-offers the picker; taps complete a walk with the LLM down and zero mapping calls.
-- `BotIngressRoutesTest`: with a failing router, a complaint answers `200` with `TreePicker`, and the `tree:<id>` callback answers the entry `NextQuestion`.
+- `SessionServiceTest`: both failing LLM calls produce the picker and record an `llm_unavailable` turn naming the failed call; the picker lists exactly the enabled trees; a clinic with none enabled gets `NoAlgorithmMatch`; a button pick equals an LLM pick in prompt and session state; a non-enabled or unparseable id re-offers the picker; taps complete a walk with the LLM down and zero mapping calls.
+- `BotIngressRoutesTest`: with a failing router, a complaint answers `200` with `TreePicker`, and the `tree:<id>` callback answers the entry `NextQuestion`; an unparseable `tree:` payload re-offers the picker; a stale `tree:` button mid-walk neither swaps the tree nor moves the walk.
+- `OpenAiLlmRouterClientTest`: against a server that never answers, a call fails near its timeout with a non-cancellation exception after exactly one request.
 - `IngressRendererTest` pins the rendered picker; `OutcomeKeyCoverageTest` and `BundleParityTest` hold the new catalog key to every bundle.
 
 ## Notes

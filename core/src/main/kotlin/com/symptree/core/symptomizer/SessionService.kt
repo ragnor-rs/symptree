@@ -299,7 +299,8 @@ class SessionService(
                 session = session,
                 turn = auditTurn(kind = "tree_pick_rejected", nodeId = "", userText = null),
             )
-            return StepResult.TreePickerPrompt(enabledTrees(session.clinicId))
+            val trees = enabledTrees(session.clinicId)
+            return if (trees.isEmpty()) StepResult.NoAlgorithmMatch else StepResult.TreePickerPrompt(trees)
         }
         return enterAlgorithm(session, algorithmId, userText = null, extras = mapOf("source" to "button"))
     }
@@ -349,9 +350,6 @@ class SessionService(
         cause: Exception,
     ): StepResult {
         val trees = enabledTrees(session.clinicId)
-        if (trees.isEmpty()) {
-            error("clinic ${session.clinicId} has no enabled algorithms to offer while the LLM is unavailable")
-        }
         appendTurn(
             session = session,
             turn = auditTurn(
@@ -361,7 +359,9 @@ class SessionService(
                 extras = mapOf("error" to cause.javaClass.simpleName, "stage" to stage),
             ),
         )
-        return StepResult.TreePickerPrompt(trees)
+        // A clinic with no enabled tree has nothing to pick from: the honest
+        // answer is the same one a healthy LLM matching nothing gives.
+        return if (trees.isEmpty()) StepResult.NoAlgorithmMatch else StepResult.TreePickerPrompt(trees)
     }
 
     private fun enabledTrees(clinicId: Long): List<TreeChoice> =

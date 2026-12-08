@@ -13,6 +13,8 @@ import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.Fixtures
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -370,6 +372,23 @@ class SessionServiceTest {
         val reloaded = sessionRepo.findById(session.id) ?: fail("session must persist")
         assertEquals(null, reloaded.currentAlgorithmId, "no tree is pinned until the patient picks one")
         assertEquals("active", reloaded.status)
+        val turn = reloaded.history.last().jsonObject
+        assertEquals("llm_unavailable", turn["kind"]?.jsonPrimitive?.content, "the outage is recorded in history")
+        assertEquals("intent", turn["stage"]?.jsonPrimitive?.content, "with the call that failed")
+    }
+
+    @Test
+    fun `AC-TXXAZG-1 pre-pick with the LLM down and no enabled tree answers NoAlgorithmMatch, not an error`() = runBlocking {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-fallback-empty")
+        algorithmRepo.insert(SessionServiceFixtures.threeNodeAlgorithm("symptom_ee", "1.0.0"), "test")
+
+        val service = newService(llm = FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout")))
+        val session = service.startOrResume(clinic.id, "telegram", "tg-entry-empty", languageHint = "ru")
+
+        val result = service.applyStep(session, userText = "болит голова")
+
+        assertEquals(StepResult.NoAlgorithmMatch, result, "nothing to pick from is a no-match, never a thrown error")
+        assertEquals(StepResult.NoAlgorithmMatch, service.pickAlgorithm(session, null), "and so is a pick")
     }
 
     @Test
@@ -388,6 +407,9 @@ class SessionServiceTest {
             "expected TreePickerPrompt when selection fails, got ${result::class.simpleName}",
         )
         assertEquals(listOf(algorithmId), (result as StepResult.TreePickerPrompt).trees.map { it.algorithmId })
+        val turn = (sessionRepo.findById(session.id) ?: fail("session must persist")).history.last().jsonObject
+        assertEquals("llm_unavailable", turn["kind"]?.jsonPrimitive?.content, "the outage is recorded in history")
+        assertEquals("selection", turn["stage"]?.jsonPrimitive?.content, "with the call that failed")
     }
 
     @Test

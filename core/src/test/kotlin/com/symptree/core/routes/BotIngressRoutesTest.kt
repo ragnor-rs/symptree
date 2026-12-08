@@ -209,6 +209,37 @@ class BotIngressRoutesTest {
         assertTrue(question.contains("Болит сейчас?"), "at the tree's entry question; got $question")
     }
 
+    @Test
+    fun `a tree payload that names no tree re-offers the picker, and a stale one mid-walk re-pins nothing`() = testApplication {
+        val (clinic, _) = Fixtures.fixtureClinic(clinicRepo, slug = "entry-fallback-stale")
+        val pinned = algorithmRepo.insert(simpleAlgorithm(), ingestedBy = "test")
+        val other = algorithmRepo.insert(bypassConclusionAlgorithm(), ingestedBy = "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, pinned, enabled = true)
+        clinicRepo.setAlgorithmEnabled(clinic.id, other, enabled = true)
+
+        installApp(FakeLlmRouterClient(throwOnCall = java.io.IOException("upstream timeout")))
+        suspend fun tap(payload: String): String {
+            val response = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
+                contentType(ContentType.Application.Json)
+                header("X-API-Key", "bot_test")
+                setBody("""{"user": {"platform":"TELEGRAM","id":"tg-stale","languageCode":"ru"}, "callbackData": "$payload"}""")
+            }
+            assertEquals(HttpStatusCode.OK, response.status, "payload $payload")
+            return response.bodyAsText()
+        }
+
+        // Unparseable id, nothing pinned yet: the picker again, not an error and not a walk.
+        val garbled = tap("tree:abc")
+        assertTrue(garbled.contains("\"TreePicker\""), "an unparseable pick re-offers the picker; got $garbled")
+
+        // Pin one tree, then tap a button for the other one from the old picker.
+        assertTrue(tap("tree:$pinned").contains("\"NextQuestion\""), "the first pick starts the walk")
+        tap("tree:$other")
+        val session = sessionRepo.findLatestSession(clinic.id, "TELEGRAM", "tg-stale") ?: fail("session must persist")
+        assertEquals(pinned, session.currentAlgorithmId, "a stale picker button must not swap the tree mid-walk")
+        assertEquals("q1", session.currentNodeId, "nor move the walk")
+    }
+
     // ---------- AC-VWRNDR.4 — Reprompt carries the semantic rejectReason only ----------
 
     @Test
