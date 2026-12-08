@@ -144,17 +144,12 @@ Backend additions for FR-XKH348 are tested in `core` under the Kotlin gate: `Ses
 
 ## 6. LLM router eval tier (FR-4V4M53)
 
-A tier outside the gate that scores the real LLM router on a synthetic case set. It measures the model; the gate's tests measure the code, with fakes (§ 5.5).
+A tier outside the gate that scores the real LLM router on a synthetic case set. It measures the model; the gate's tests measure the code with no real model (§ 5.5). What the tier scores, its case families, its results file and the rules its corpus is bound by are FR-4V4M53's acceptance criteria; this section states only how the tier differs from the gate.
 
 | Property | Eval tier | Gate (`./gradlew detekt test`) |
 |----------|-----------|--------------------------------|
-| LLM client | the production `LlmRouterClient` implementation, against a real model | `FakeLlmRouterClient` only |
-| Needs | a real model key (`OPENAI_API_KEY`, env-only) and network access to the provider | nothing outside the build |
+| LLM client | the production `LlmRouterClient` implementation, against a real model | no real model: `FakeLlmRouterClient`, or `OpenAiLlmRouterClient` against recorded responses from a local mock server |
+| Needs | a real model key (`OPENAI_API_KEY`, env-only) and network access to the model provider; without the key it refuses to run | no model key and no model provider (Docker for the `*IT.kt` suites, npm for `admin-panel`, as §§ 2 and 5.7 state) |
 | Spends money | yes, per call; each run reports its cost | no |
 | When it runs | on demand, by one documented command; never on CI or on a push | every build, locally and on CI |
-| Outcome | scores and a results file; a low score fails nothing | pass or fail |
-
-- **Refuses without a key.** With no real model key the command stops before any case runs. It never falls back to the fake client and reports that as a score.
-- **Outside the gate.** `./gradlew detekt test` neither compiles against nor runs the eval cases, and no fat jar contains them.
-- **What it scores.** All three router calls (`classifyIntent`, `selectAlgorithm`, `mapFreeFormToOption`), each result passed through `RouterValidator`. Six scores per language with their denominators: intent accuracy, tree selection accuracy, option mapping accuracy, validator rejections, p50/p95 latency against NFR-1, and cost. FR-4V4M53 lists the case families and the results-file contents.
-- **Synthetic only.** No case carries real patient text, tree content is placeholder text with no clinical meaning, and eval trees never go under `core/src/main/resources/algorithms/`.
+| Outcome | scores and a results file; a low score fails no build | pass or fail |
