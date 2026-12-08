@@ -4,10 +4,12 @@ package com.symptree.core.llm
  * Thrown by `RouterValidator` when an LLM result fails validation against the
  * walker's view of legal next-state or the per-clinic confidence threshold.
  *
- * Per technical-spec.md § 3.5 and requirements § 2.3, the LLM has exactly two
- * narrow roles in M2: intent classification and free-form → option mapping.
- * Both outputs are validated downstream and rejected with a structured
- * [Reason] when out-of-bounds. The bot surfaces the rejection by re-prompting
+ * Per technical-spec.md § 3.5 and requirements § 2.3, the LLM has three
+ * narrow roles: intent classification, the journey-entry algorithm pick and
+ * free-form → option mapping. Intent and option outputs are validated
+ * downstream and rejected with a structured [Reason] when out-of-bounds; an
+ * out-of-bounds algorithm pick is read as no match instead
+ * (`RouterValidator.validateAlgorithmSelection` returns null). The bot surfaces the rejection by re-prompting
  * the user (e.g., showing the option list verbatim or a clarifying question).
  *
  * @property reason structured rejection cause for logs and re-prompt UX.

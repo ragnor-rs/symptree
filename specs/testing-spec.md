@@ -52,7 +52,7 @@ Integration tests are tagged via filename suffix (`*IT.kt`) so the Gradle gate c
 - Third-party library internals (Ktor, OkHttp, HAPI HL7v2, OpenAI client, kotlin-telegram-bot).
 - Generated code (none in this project yet).
 - `main()` entry points — they're glue; verify components individually.
-- Real network calls (OpenAI, Telegram, real HIS) — use fakes / Testcontainers / recorded fixtures. Live-API tests live in a separate manual `e2e/` directory, never in `./gradlew test`.
+- Real network calls (OpenAI, Telegram, real HIS) — use fakes / Testcontainers / recorded fixtures. Live-API tests live in a separate manual `e2e/` directory, never in `./gradlew test`; real-model scoring of the LLM router is the eval tier (§ 6).
 
 ## 4. Coverage Targets
 
@@ -123,7 +123,7 @@ class FakeLlmRouterClient(
 
 Tests for `RouterValidator` use the fake with deliberately-bad inputs (intent outside set, picked option not in node's option set) to assert rejection.
 
-End-to-end tests of the bot flow (Telegram update → backend → reply) use the fake LLM by default. Real-OpenAI tests live in `e2e/` and are NOT in `./gradlew test`.
+End-to-end tests of the bot flow (Telegram update → backend → reply) use the fake LLM by default. Real-OpenAI tests live in `e2e/` and are NOT in `./gradlew test`; real-model scoring of the router is the eval tier (§ 6), also outside it.
 
 ### 5.6 Data-source fakes
 
@@ -141,3 +141,15 @@ The Vite + React + TS SPA is tested with **Vitest + Testing Library + jsdom**, r
 - **`pages/SessionDetailView.test.tsx`** — the Q→A walk + the semantic conclusion render (localized urgency badge + specialist, verbatim algorithm text, no-conclusion placeholder).
 
 Backend additions for FR-XKH348 are tested in `core` under the Kotlin gate: `SessionConclusionRoutesTest` (the semantic conclusion block on session detail), `SpecialistCodesRoutesTest` (enabled-algorithm specialist codes, clinic isolation, auth), `ClinicSettingsRoutesTest` (first-day default Monday + timezone, configured override, auth), and the weekly-hours read cases in `ScheduleRoutesTest` (`GET …/weekly-hours` round-trips the persisted set incl. Sunday=0; cross-clinic 403). A manual smoke checklist lives in `admin-panel/README.md`.
+
+## 6. LLM router eval tier (FR-4V4M53)
+
+A tier outside the gate that scores the real LLM router on a synthetic case set. It measures the model; the gate's tests measure the code with no real model (§ 5.5). What the tier scores, its case families, its results file and the rules its corpus is bound by are FR-4V4M53's acceptance criteria; this section states only how the tier differs from the gate.
+
+| Property | Eval tier | Gate (`./gradlew detekt test`) |
+|----------|-----------|--------------------------------|
+| LLM client | the production `LlmRouterClient` implementation, against a real model | no real model: `FakeLlmRouterClient`, or `OpenAiLlmRouterClient` against recorded responses from a local mock server |
+| Needs | a real model key (`OPENAI_API_KEY`, env-only) and network access to the model provider; without the key it refuses to run | no model key and no model provider (Docker for the `*IT.kt` suites, npm for `admin-panel`, as §§ 2 and 5.7 state) |
+| Spends money | yes, per call; each run reports its cost | no |
+| When it runs | on demand, by one documented command; never on CI or on a push | every build, locally and on CI |
+| Outcome | scores and a results file; a low score fails no build | pass or fail |

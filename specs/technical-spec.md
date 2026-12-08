@@ -498,6 +498,12 @@ interface LlmRouterClient {
         availableIntents: Set<Intent>,
     ): IntentClassification
 
+    suspend fun selectAlgorithm(
+        userMessage: String,
+        language: String,
+        candidates: List<AlgorithmCandidate>,
+    ): AlgorithmSelection
+
     suspend fun mapFreeFormToOption(
         userMessage: String,
         language: String,
@@ -507,8 +513,12 @@ interface LlmRouterClient {
 
 enum class Intent { SYMPTOM, BOOKING, FAQ, FALLBACK }
 data class IntentClassification(val intent: Intent, val confidence: Double, val reason: String?)
+data class AlgorithmCandidate(val id: Long, val displayName: String, val category: String)
+data class AlgorithmSelection(val selectedId: Long?, val confidence: Double, val reason: String?)
 data class OptionMapping(val pickedOptionValue: String?, val confidence: Double, val clarifyingQuestion: String?)
 ```
+
+`selectAlgorithm` is the journey-entry tree pick (requirements.md § 2.3 (b)). `RouterValidator.validateAlgorithmSelection` reads a pick outside the candidates, or below `SessionService.ALGORITHM_SELECTION_CONFIDENCE` (0.75), as no match rather than rejecting it.
 
 M2 default impl = `OpenAiLlmRouterClient` — uses OpenAI's chat completions API with structured outputs (JSON schema response) so the model literally cannot return an option_value outside the node's option set. Falls back to button-only UI if the OpenAI call errors or returns low-confidence (< 0.6).
 

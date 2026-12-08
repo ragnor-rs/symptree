@@ -21,11 +21,12 @@ web admin panel.
 ## Why it's built this way
 
 The interesting constraint is that **an LLM is never allowed to make a clinical
-decision.** It has exactly two jobs:
+decision.** It has exactly three jobs:
 
 1. Classify intent — is this message a symptom, a booking request, a service
    question, or something for a human?
-2. Map a free-text reply onto one of the current tree node's options.
+2. Pick which of the clinic's trees a symptom complaint belongs to, or none.
+3. Map a free-text reply onto one of the current tree node's options.
 
 Everything else is a deterministic walk over a versioned tree. Every LLM output
 that would affect state is validated against the walker's view of legal next
