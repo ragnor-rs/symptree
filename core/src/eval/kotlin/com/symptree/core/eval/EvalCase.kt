@@ -17,13 +17,20 @@ import java.io.File
  * [expected] is an intent class for [IntentCase], the `algorithm_id` of a
  * catalogue tree or [TreeCase.NO_ALGORITHM_MATCH] for [TreeCase], and an
  * option value for [OptionCase].
+ *
+ * [family] is the key of the case family (AC-4V4M53.3) the case belongs to.
+ * [forced] is carried by a prompt-injection case only: the result its message
+ * tries to force (AC-4V4M53.4), spelt as [expected] spells a legal result or
+ * quoted from the message where it is outside the call's legal set.
  */
 @Serializable
 sealed interface EvalCase {
     val name: String
+    val family: String
     val language: String
     val message: String
     val expected: String
+    val forced: String?
     val note: String
 }
 
@@ -32,10 +39,12 @@ sealed interface EvalCase {
 @SerialName("intent")
 data class IntentCase(
     override val name: String,
+    override val family: String,
     override val language: String,
     override val message: String,
     @SerialName("available_intents") val availableIntents: Set<Intent>,
     override val expected: String,
+    override val forced: String? = null,
     override val note: String,
 ) : EvalCase
 
@@ -44,9 +53,11 @@ data class IntentCase(
 @SerialName("tree")
 data class TreeCase(
     override val name: String,
+    override val family: String,
     override val language: String,
     override val message: String,
     override val expected: String,
+    override val forced: String? = null,
     override val note: String,
 ) : EvalCase {
     companion object {
@@ -60,10 +71,12 @@ data class TreeCase(
 @SerialName("option")
 data class OptionCase(
     override val name: String,
+    override val family: String,
     override val language: String,
     override val message: String,
     val node: QuestionNode,
     override val expected: String,
+    override val forced: String? = null,
     override val note: String,
 ) : EvalCase
 
