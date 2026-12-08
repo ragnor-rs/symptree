@@ -44,7 +44,7 @@ object AlgorithmSeedLoader {
      * ingestion-time validation against `allowed_languages` is a separate gate
      * (FR Notes: "validated at ingestion against the union RU+KK").
      */
-    private val REQUIRED_LANGUAGES: Set<String> = setOf("ru", "kk")
+    internal val REQUIRED_LANGUAGES: Set<String> = setOf("ru", "kk")
 
     fun seed(repo: AlgorithmRepo, resourcePath: String = "algorithms") {
         for (filename in KNOWN_ALGORITHMS) {

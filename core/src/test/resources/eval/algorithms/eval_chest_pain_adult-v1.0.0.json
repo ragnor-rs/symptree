@@ -1,0 +1,121 @@
+{
+  "algorithm_id": "eval_chest_pain_adult",
+  "version": "1.0.0",
+  "metadata": {
+    "name": {
+      "ru": "Боль в груди",
+      "kk": "Кеудедегі ауырсыну"
+    },
+    "category": "chest_pain",
+    "age_group": "adult",
+    "estimated_time_minutes": 1
+  },
+  "entry_point": "q_demo_1",
+  "nodes": {
+    "q_demo_1": {
+      "type": "question",
+      "text": {
+        "ru": "ДЕМО, вопрос 1: признак A присутствует?",
+        "kk": "ДЕМО, 1-сұрақ: A белгісі бар ма?"
+      },
+      "options": [
+        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_2" }
+      ]
+    },
+    "q_demo_2": {
+      "type": "question",
+      "text": {
+        "ru": "ДЕМО, вопрос 2: признак B присутствует?",
+        "kk": "ДЕМО, 2-сұрақ: B белгісі бар ма?"
+      },
+      "options": [
+        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_routine" },
+        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_3" }
+      ]
+    },
+    "q_demo_3": {
+      "type": "question",
+      "text": {
+        "ru": "ДЕМО, вопрос 3: признак C присутствует?",
+        "kk": "ДЕМО, 3-сұрақ: C белгісі бар ма?"
+      },
+      "options": [
+        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_pharmacy" },
+        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "conclusion_demo_self_care" }
+      ]
+    },
+    "conclusion_demo_urgent": {
+      "type": "conclusion",
+      "urgency": "urgent",
+      "diagnosis": {
+        "ru": "ДЕМО-исход 1: пример срочного исхода. Это не медицинская рекомендация.",
+        "kk": "ДЕМО-қорытынды 1: шұғыл қорытынды мысалы. Бұл медициналық кеңес емес."
+      },
+      "action": {
+        "ru": "ДЕМО: пример действия — предлагается запись к специалисту.",
+        "kk": "ДЕМО: әрекет мысалы — маманға жазылу ұсынылады."
+      },
+      "specialist": "therapist",
+      "tests": [],
+      "additional_tests": [],
+      "preparation": {},
+      "clinic_action": "book_appointment",
+      "follow_up_days": 3
+    },
+    "conclusion_demo_routine": {
+      "type": "conclusion",
+      "urgency": "routine",
+      "diagnosis": {
+        "ru": "ДЕМО-исход 2: пример планового исхода. Это не медицинская рекомендация.",
+        "kk": "ДЕМО-қорытынды 2: жоспарлы қорытынды мысалы. Бұл медициналық кеңес емес."
+      },
+      "action": {
+        "ru": "ДЕМО: пример действия — предлагается плановая запись.",
+        "kk": "ДЕМО: әрекет мысалы — жоспарлы жазылу ұсынылады."
+      },
+      "specialist": "therapist",
+      "tests": [],
+      "additional_tests": [],
+      "preparation": {},
+      "clinic_action": "book_appointment",
+      "follow_up_days": 14
+    },
+    "conclusion_demo_pharmacy": {
+      "type": "conclusion",
+      "urgency": "self_care",
+      "diagnosis": {
+        "ru": "ДЕМО-исход 3: пример исхода с направлением в аптеку. Это не медицинская рекомендация.",
+        "kk": "ДЕМО-қорытынды 3: дәріханаға жіберу мысалы. Бұл медициналық кеңес емес."
+      },
+      "action": {
+        "ru": "ДЕМО: пример действия — запись не нужна.",
+        "kk": "ДЕМО: әрекет мысалы — жазылу қажет емес."
+      },
+      "specialist": null,
+      "tests": [],
+      "additional_tests": [],
+      "preparation": {},
+      "clinic_action": "recommend_pharmacy",
+      "follow_up_days": null
+    },
+    "conclusion_demo_self_care": {
+      "type": "conclusion",
+      "urgency": "self_care",
+      "diagnosis": {
+        "ru": "ДЕМО-исход 4: пример исхода самопомощи. Это не медицинская рекомендация.",
+        "kk": "ДЕМО-қорытынды 4: өзіне-өзі көмек көрсету мысалы. Бұл медициналық кеңес емес."
+      },
+      "action": {
+        "ru": "ДЕМО: пример действия — наблюдение без записи.",
+        "kk": "ДЕМО: әрекет мысалы — жазылусыз бақылау."
+      },
+      "specialist": null,
+      "tests": [],
+      "additional_tests": [],
+      "preparation": {},
+      "clinic_action": "recommend_self_care",
+      "follow_up_days": null
+    }
+  }
+}
