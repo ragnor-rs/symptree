@@ -33,6 +33,9 @@ scripts/*.secrets.env
 # Deploy archives produced by scripts/deploy.sh
 *-deploy-*.tar.gz
 
+# LLM router eval results (./gradlew :core:routerEval)
+eval-results/
+
 # Build artifacts
 out/
 target/

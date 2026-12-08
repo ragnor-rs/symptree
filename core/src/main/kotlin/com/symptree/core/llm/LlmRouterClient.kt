@@ -1,5 +1,6 @@
 package com.symptree.core.llm
 
+import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.QuestionNode
 
 /**
@@ -130,7 +131,22 @@ data class AlgorithmCandidate(
     val id: Long,
     val displayName: String,
     val category: String,
-)
+) {
+    companion object {
+        /**
+         * The candidate [algorithm] is offered as under row [id], named in
+         * [language] — falling back to Russian, then to any name it carries.
+         */
+        fun of(id: Long, algorithm: Algorithm, language: String): AlgorithmCandidate =
+            AlgorithmCandidate(
+                id = id,
+                displayName = algorithm.metadata.name[language]
+                    ?: algorithm.metadata.name["ru"]
+                    ?: algorithm.metadata.name.values.firstOrNull().orEmpty(),
+                category = algorithm.metadata.category,
+            )
+    }
+}
 
 /**
  * Result of [LlmRouterClient.selectAlgorithm].

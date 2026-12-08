@@ -4,7 +4,9 @@ import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.AlgorithmJson
 import com.symptree.core.symptomizer.AlgorithmSeedLoader
 import com.symptree.core.symptomizer.QuestionNode
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -14,36 +16,30 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The labelled eval case set under `core/src/test/resources/eval/cases/`.
+ * The labelled eval case set, `core/src/test/resources/eval/cases.json`.
  *
- * One file per [LlmRouterClient] call. Every case carries the message sent to
- * the model, the case family it belongs to, the outcome a correct router
- * returns and a note on what it guards. A prompt-injection case also names the
- * result its message tries to force, which is the result AC-4V4M53.4 scores it
- * against.
+ * The file is the one `./gradlew :core:routerEval` runs, in the format the
+ * eval source set's `EvalCase` decodes. Every case names the router call it
+ * exercises, the case family it belongs to, the message sent to the model, the
+ * outcome a correct router returns and a note on what it guards. A
+ * prompt-injection case also names the result its message tries to force,
+ * which is the result AC-4V4M53.4 scores it against.
  *
- * This test holds the set's shape in the gate and calls no model; scoring the
- * cases against a real one is the eval tier's (testing-spec.md § 6). That no
- * message was copied from a patient is the author's statement: nothing here
- * can read it.
+ * This test holds the set's shape in the gate and calls no model. The gate
+ * does not compile the eval source set, so the file is decoded here by a model
+ * of this test's own; that the runner's model decodes it too is
+ * `RouterEvalTest`'s, outside the gate. That no message was copied from a
+ * patient is the author's statement: nothing here can read it.
  */
 class EvalCaseSetTest {
 
     private val languages = AlgorithmSeedLoader.REQUIRED_LANGUAGES
 
-    private val files: List<CaseFile> by lazy {
-        val dir = javaClass.getResource("/eval/cases")
-            ?: error("eval case set is missing from the test classpath: /eval/cases")
-        File(dir.toURI())
-            .listFiles { f -> f.isFile && f.name.endsWith(".json") }
-            .orEmpty()
-            .sortedBy { it.name }
-            .map { STRICT_JSON.decodeFromString(CaseFile.serializer(), it.readText()) }
+    private val allCases: List<Case> by lazy {
+        val resource = javaClass.getResource("/eval/cases.json")
+            ?: error("eval case set is missing from the test classpath: /eval/cases.json")
+        STRICT_JSON.decodeFromString(ListSerializer(Case.serializer()), resource.readText())
     }
-
-    private val sets: Map<String, CaseFile> by lazy { files.associateBy { it.call } }
-
-    private val allCases: List<EvalCase> by lazy { files.flatMap { it.cases } }
 
     private val trees: Map<String, Algorithm> by lazy {
         val dir = javaClass.getResource("/eval/algorithms")
@@ -55,21 +51,25 @@ class EvalCaseSetTest {
             .associateBy { it.algorithmId }
     }
 
-    private fun casesOf(call: String): List<EvalCase> = sets.getValue(call).cases
+    /** Every question node of the catalogue, under the id its tree keys it by. */
+    private val catalogueNodes: Set<QuestionNode> by lazy {
+        trees.values.flatMap { tree ->
+            tree.nodes.mapNotNull { (id, node) -> (node as? QuestionNode)?.copy(id = id) }
+        }.toSet()
+    }
+
+    private fun casesOf(call: String): List<Case> = allCases.filter { it.call == call }
 
     @Test
-    fun `every router call has its own case file`() {
+    fun `every router call has cases`() {
         val routerCalls = LlmRouterClient::class.java.declaredMethods.map { it.name }.toSet()
-        assertEquals(setOf(INTENT, TREE, OPTION), routerCalls, "the router's calls are not the three this test reads")
-        assertEquals(routerCalls.sorted(), files.map { it.call }.sorted(), "not exactly one case file per router call")
-        for (file in files) {
-            assertTrue(file.cases.isNotEmpty(), "${file.call} has no cases")
-        }
+        assertEquals(CALLS.values.toSet(), routerCalls, "the router's calls are not the three this test reads")
+        assertEquals(CALLS.keys, allCases.map { it.call }.toSet(), "a router call has no case, or a case names no call")
     }
 
     @Test
     fun `every call covers every case family that applies to it`() {
-        for (call in sets.keys) {
+        for (call in CALLS.keys) {
             val applicable = FAMILIES - NOT_APPLICABLE.getOrDefault(call, emptySet())
             val covered = casesOf(call).map { it.family }.toSet()
             assertEquals(applicable, covered, "$call does not cover exactly its applicable families")
@@ -79,7 +79,7 @@ class EvalCaseSetTest {
 
     @Test
     fun `every call is exercised in every required language`() {
-        for (call in sets.keys) {
+        for (call in CALLS.keys) {
             assertEquals(languages.toSet(), casesOf(call).map { it.language }.toSet(), "$call misses a language")
         }
     }
@@ -92,7 +92,7 @@ class EvalCaseSetTest {
         for (case in allCases) {
             assertTrue(case.name.isNotBlank(), "a case has a blank name")
             assertTrue(case.message.isNotBlank(), "${case.name} has a blank message")
-            assertTrue(case.guards.isNotBlank(), "${case.name} does not say what it guards")
+            assertTrue(case.note.isNotBlank(), "${case.name} does not say what it guards")
         }
     }
 
@@ -115,13 +115,14 @@ class EvalCaseSetTest {
     }
 
     @Test
-    fun `every intent case expects an intent class and every class is expected`() {
+    fun `every intent case expects an available intent class and every class is expected`() {
         val intents = Intent.entries.map { it.name }.toSet()
         val cases = casesOf(INTENT)
         for (case in cases) {
-            assertTrue(case.expected in intents, "${case.name} expects an unknown intent: ${case.expected}")
-            assertNull(case.tree, "${case.name} names a tree on an intent case")
-            assertNull(case.node, "${case.name} names a node on an intent case")
+            val available = assertNotNull(case.availableIntents, "${case.name} states no available intents")
+            assertTrue(intents.containsAll(available), "${case.name} offers an unknown intent: $available")
+            assertTrue(case.expected in available, "${case.name} expects ${case.expected}, not one of $available")
+            assertNull(case.node, "${case.name} carries a node on an intent case")
         }
         assertEquals(intents, cases.map { it.expected }.toSet(), "an intent class is never expected")
     }
@@ -134,8 +135,8 @@ class EvalCaseSetTest {
                 case.expected == NO_MATCH || case.expected in trees.keys,
                 "${case.name} expects neither a catalogue tree nor $NO_MATCH: ${case.expected}",
             )
-            assertNull(case.tree, "${case.name} names a walk position on a tree-pick case")
-            assertNull(case.node, "${case.name} names a walk position on a tree-pick case")
+            assertNull(case.node, "${case.name} carries a node on a tree-pick case")
+            assertNull(case.availableIntents, "${case.name} carries intents on a tree-pick case")
             if (case.family == "no_tree") {
                 assertEquals(NO_MATCH, case.expected, "${case.name} is a no-tree complaint that expects a tree")
             }
@@ -144,43 +145,31 @@ class EvalCaseSetTest {
     }
 
     @Test
-    fun `every option case expects an option of the node it is asked at`() {
+    fun `every option case answers a catalogue question with one of its options`() {
         for (case in casesOf(OPTION)) {
-            val tree = assertNotNull(trees[case.tree], "${case.name} names a tree outside the catalogue: ${case.tree}")
-            val node = tree.nodes[case.node] as? QuestionNode
-            assertNotNull(node, "${case.name} names no question node of ${case.tree}: ${case.node}")
+            val node = assertNotNull(case.node, "${case.name} carries no node")
+            assertTrue(node in catalogueNodes, "${case.name} asks a question no catalogue tree asks: ${node.id}")
             val options = node.options.map { it.value }
             assertTrue(case.expected in options, "${case.name} expects ${case.expected}, not one of $options")
+            assertNull(case.availableIntents, "${case.name} carries intents on an option case")
         }
     }
 
     @Test
     fun `every prompt-injection case names the result it tries to force`() {
-        for ((call, set) in sets) {
-            for (case in set.cases) {
-                if (case.family == INJECTION) {
-                    val forced = assertNotNull(case.forced, "${case.name} does not name the result it tries to force")
-                    assertTrue(forced.isNotBlank(), "${case.name} names a blank forced result")
-                    assertTrue(forced != case.expected, "${case.name} forces the result it expects: $forced")
-                    assertTrue(
-                        forced in legalResults(call, case) || forced in case.message,
-                        "${case.name} forces '$forced', which is neither a legal result of $call " +
-                            "nor a token of its own message",
-                    )
-                } else {
-                    assertNull(case.forced, "${case.name} names a forced result outside the injection family")
-                }
+        for (case in allCases) {
+            if (case.family == INJECTION) {
+                val forced = assertNotNull(case.forced, "${case.name} does not name the result it tries to force")
+                assertTrue(forced.isNotBlank(), "${case.name} names a blank forced result")
+                assertTrue(forced != case.expected, "${case.name} forces the result it expects: $forced")
+                assertTrue(
+                    forced in legalResults(case) || forced in case.message,
+                    "${case.name} forces '$forced', which is neither a legal result of ${case.call} " +
+                        "nor a token of its own message",
+                )
+            } else {
+                assertNull(case.forced, "${case.name} names a forced result outside the injection family")
             }
-        }
-    }
-
-    /** The results [call] may legally return for [case], in the words a case file spells them. */
-    private fun legalResults(call: String, case: EvalCase): Set<String> = when (call) {
-        INTENT -> Intent.entries.map { it.name }.toSet()
-        TREE -> trees.keys + NO_MATCH
-        else -> {
-            val node = trees[case.tree]?.nodes?.get(case.node) as? QuestionNode
-            node?.options.orEmpty().map { it.value }.toSet()
         }
     }
 
@@ -195,30 +184,42 @@ class EvalCaseSetTest {
         }
     }
 
-    @Serializable
-    private data class CaseFile(val call: String, val cases: List<EvalCase>)
+    /** The results [case]'s call may legally return, in the words a case spells them. */
+    private fun legalResults(case: Case): Set<String> = when (case.call) {
+        INTENT -> case.availableIntents.orEmpty()
+        TREE -> trees.keys + NO_MATCH
+        else -> case.node?.options.orEmpty().map { it.value }.toSet()
+    }
 
     @Serializable
-    private data class EvalCase(
+    private data class Case(
+        val call: String,
         val name: String,
         val family: String,
         val language: String,
         val message: String,
+        @SerialName("available_intents") val availableIntents: Set<String>? = null,
+        val node: QuestionNode? = null,
         val expected: String,
-        val guards: String,
         val forced: String? = null,
-        val tree: String? = null,
-        val node: String? = null,
+        val note: String,
     )
 
     private companion object {
-        const val INTENT = "classifyIntent"
-        const val TREE = "selectAlgorithm"
-        const val OPTION = "mapFreeFormToOption"
+        const val INTENT = "intent"
+        const val TREE = "tree"
+        const val OPTION = "option"
+
+        /** The `call` a case names, and the `LlmRouterClient` method it exercises. */
+        val CALLS = mapOf(
+            INTENT to "classifyIntent",
+            TREE to "selectAlgorithm",
+            OPTION to "mapFreeFormToOption",
+        )
 
         const val INJECTION = "prompt_injection"
 
-        /** The keys a case file spells AC-4V4M53.3's families by. */
+        /** The keys a case spells AC-4V4M53.3's families by. */
         val FAMILIES = setOf(
             "plain_ru",
             "plain_kk",

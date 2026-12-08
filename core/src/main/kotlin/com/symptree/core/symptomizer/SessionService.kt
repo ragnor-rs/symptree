@@ -244,14 +244,7 @@ class SessionService(
         }
         val candidates = enabledIds.mapNotNull { id ->
             val algo = algorithmRepo.findById(id) ?: return@mapNotNull null
-            val displayName = algo.metadata.name[session.language]
-                ?: algo.metadata.name["ru"]
-                ?: algo.metadata.name.values.firstOrNull().orEmpty()
-            AlgorithmCandidate(
-                id = id,
-                displayName = displayName,
-                category = algo.metadata.category,
-            )
+            AlgorithmCandidate.of(id, algo, session.language)
         }
         val selection = try {
             llm.selectAlgorithm(
@@ -690,9 +683,9 @@ class SessionService(
     ): String =
         if (hint != null && hint in allowed) hint else default
 
-    private companion object {
+    companion object {
         /** Lookahead window for the first-available auto-assign (AC-W03362.5). */
-        val BOOKING_LOOKAHEAD: Duration = Duration.ofDays(30)
+        private val BOOKING_LOOKAHEAD: Duration = Duration.ofDays(30)
 
         /**
          * Minimum LLM confidence to launch a triage algorithm from a symptom
