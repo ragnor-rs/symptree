@@ -5,11 +5,13 @@ import com.symptree.core.symptomizer.QuestionNode
 /**
  * Port for the LLM router per technical-spec.md § 3.5.
  *
- * The LLM has exactly two responsibilities in M2 (requirements.md § 2.3):
+ * The LLM has exactly three responsibilities (requirements.md § 2.3):
  *
  * 1. [classifyIntent] — classify the user's free-form message into one of
  *    [Intent.SYMPTOM] / [Intent.BOOKING] / [Intent.FAQ] / [Intent.FALLBACK].
- * 2. [mapFreeFormToOption] — translate a free-form reply into one of the
+ * 2. [selectAlgorithm] — pick which of the clinic's enabled algorithms a
+ *    symptom complaint belongs to, or none.
+ * 3. [mapFreeFormToOption] — translate a free-form reply into one of the
  *    current walker node's `option_value`s.
  *
  * Every result is validated downstream by `RouterValidator` against the
