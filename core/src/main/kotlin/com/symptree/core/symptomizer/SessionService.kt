@@ -690,9 +690,9 @@ class SessionService(
     ): String =
         if (hint != null && hint in allowed) hint else default
 
-    private companion object {
+    companion object {
         /** Lookahead window for the first-available auto-assign (AC-W03362.5). */
-        val BOOKING_LOOKAHEAD: Duration = Duration.ofDays(30)
+        private val BOOKING_LOOKAHEAD: Duration = Duration.ofDays(30)
 
         /**
          * Minimum LLM confidence to launch a triage algorithm from a symptom

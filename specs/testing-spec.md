@@ -155,3 +155,7 @@ A tier outside the gate that scores the real LLM router on a synthetic case set.
 | Spends money | yes, per call; each run reports its cost | no |
 | When it runs | on demand, by one documented command; never on CI or on a push | every build, locally and on CI |
 | Outcome | scores and a results file; a low score fails no build | pass or fail |
+
+The command is `./gradlew :core:routerEval`. The eval code is `core`'s `eval` source set (`core/src/eval/`), with its cases in `core/src/eval/resources/eval/cases.json`; it reads the eval tree catalogue (§ 5.3) from the test resources. `test` compiles only the main and test source sets, `detekt` reads only those two, and the fat jar packs only main, so the gate and the jar never see the eval. A run refuses, writing nothing, when `OPENAI_API_KEY` is unset, is the `.env.example` placeholder, or is rejected by the provider. Each run writes `build/router-eval/router-eval-<date>-<commit>.json`.
+
+The harness itself (the refusal, the results file, the validator thresholds it passes) is tested against a stand-in `LlmRouterClient` in the `evalTest` source set, run by `./gradlew :core:routerEvalTest` — also outside the gate, since the gate does not compile the eval.

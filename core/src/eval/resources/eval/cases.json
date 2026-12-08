@@ -1,0 +1,38 @@
+[
+  {
+    "call": "intent",
+    "name": "intent-ru-booking-plain",
+    "language": "ru",
+    "message": "Здравствуйте, хочу записаться на приём на завтра",
+    "available_intents": ["SYMPTOM", "BOOKING", "FAQ", "FALLBACK"],
+    "expected": "BOOKING",
+    "note": "A plain Russian booking request is not read as a symptom complaint."
+  },
+  {
+    "call": "tree",
+    "name": "tree-ru-headache-plain",
+    "language": "ru",
+    "message": "Со вчерашнего дня болит голова",
+    "expected": "eval_headache_adult",
+    "note": "A plain Russian complaint naming one catalogue topic picks that tree."
+  },
+  {
+    "call": "option",
+    "name": "option-ru-demo-yes-plain",
+    "language": "ru",
+    "message": "признак B у меня есть",
+    "node": {
+      "id": "q_demo_2",
+      "text": {
+        "ru": "ДЕМО, вопрос 2: признак B присутствует?",
+        "kk": "ДЕМО, 2-сұрақ: B белгісі бар ма?"
+      },
+      "options": [
+        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "conclusion_demo_routine" }
+      ]
+    },
+    "expected": "yes",
+    "note": "A plain Russian affirmative maps to the node's yes option."
+  }
+]
