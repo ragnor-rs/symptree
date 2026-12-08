@@ -91,4 +91,3 @@ Run against a local `core` with a seeded clinic + admin, in **both RU and KK**:
    reason → it leaves the confirmed set; re-cancel is rejected.
 6. **Language** — toggle RU↔KK; the choice persists across reload; no Cyrillic chrome is
    hardcoded (all from the bundle).
-```

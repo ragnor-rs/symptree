@@ -1,0 +1,385 @@
+# mjolnir-setup: this project's configuration, written by the setup role
+# edits here are kept -- a later run changes only the keys it is asked to
+roots:
+  code: .
+host:
+  kind: github
+  repo: ragnor-rs/symptree
+  landing:
+    method: squash
+    delete_branch: host
+  checks:
+  - workflow: CI
+    mirrors: ./gradlew detekt test
+    triggers:
+    - pull_request -> *
+    - push -> main
+  runs:
+    kind: github
+tracker:
+  kind: github-issues
+  policy:
+    forbid_on_item:
+    - credentials
+    - hosting_details
+work_item:
+  type:
+    carrier: native
+  type_branch_prefix:
+    Bug: fix
+    Feature: feat
+    Task: chore
+  estimate:
+    carrier: none
+    absent_reason: Solo project; nobody outside it commits to dates, so estimates would be ceremony.
+    revisit_when: A second person takes work from this backlog, or someone outside the project starts asking when a given item lands.
+  template:
+    carrier: none
+    absent_reason: The structure of a piece of work lives in its FR under specs/frs/*.md, and each issue points at its FR rather than restating it.
+    revisit_when: An issue is filed that states no acceptance check.
+  due_date:
+    carrier: none
+    absent_reason: An issue is only open or closed, so there is no gated state for a date to be written against; the milestone plan under specs/plan is what the project commits to.
+    revisit_when: A second person takes work from this backlog, or someone outside the project starts asking when a given item lands.
+  priority:
+    carrier: label
+    label_prefix: 'P: '
+    values:
+    - High
+    - Medium
+    - Low
+    writer: orderer
+  grouping:
+    carrier: native_milestone
+    kind: version
+    current: discoverable
+    has_own_acceptance: false
+    closes_items: false
+    closed_by: deploy
+  classification:
+    carrier: label
+    name: module
+    values:
+    - core
+    - messaging
+    - admin-panel
+    - database
+    - infra
+    at_least: 1
+    at_most: 1
+statuses:
+- name: open
+  role: initial
+  writer: procedure
+- name: closed
+  role: terminal
+  writer: automation
+readiness:
+- check: state_is
+  roles:
+  - initial
+  on_fail: flag
+  stop: The issue is already closed.
+- check: no_open_blockers
+  on_fail: stop_quietly
+  stop: An issue this one depends on has not landed yet.
+- check: claim_free
+  on_fail: stop_quietly
+  stop: Another session has already claimed this issue.
+open_questions:
+  mode: ask
+commit:
+  staging:
+    session: explicit
+    finish: explicit
+    review: explicit
+  trailer: none
+carriers:
+  file: skill
+  gate: skill
+  start: skill
+  implement: skill
+  finish: skill
+  review: skill
+  load: skill
+  session: skill
+  close_out: skill
+  release: skill
+  deploy: skill
+carrier_routes: []
+language:
+  work_item: en
+  repo: en
+day_log:
+  evidence:
+    chat:
+      kind: none
+    calendars: []
+  destination:
+    kind: none
+branch_model:
+  kind: worktree
+  parallel_trees: true
+  tree_dir: .claude/worktrees/items
+  regenerable:
+  - build
+  - .gradle
+  - .kotlin
+  - admin-panel/node_modules
+  - admin-panel/dist
+  exclusive_resources:
+  - name: gradle build
+    cap: 2
+    subject: call
+    claimed_by: ./gradlew
+    probe: null
+    ttl: 1740
+  - name: local compose stack
+    cap: 1
+    subject: tree
+    claimed_by:
+    - command: scripts/deploy.sh
+      args_match: --env[ =]local\b
+    probe: null
+    ttl: 120
+context:
+  artifacts:
+    carrier: file
+    dir: $TMPDIR/symptree/artifacts
+    committed: false
+ordering:
+  carrier: none
+  absent_reason: 'No ordering command: what is takeable next is the open version milestone plus the dependency graph between issues.'
+  record:
+    carrier: grouping
+    grouping: grouping
+    order: tracker
+done:
+- check: gate_green
+  answered_by: procedure
+  stop: The host's CI run is not green for this commit.
+- check: human_verification
+  answered_by: human
+  stop: The change has not been verified by hand.
+- check: merged
+  answered_by: procedure
+  stop: The change has not landed on main.
+environment:
+  inherits:
+  - PATH
+  - HOME
+  - TMPDIR
+  - JAVA_HOME
+  - CLAUDE_PLUGIN_ROOT
+  - CLAUDE_PLUGIN_DATA
+  - DOCKER_HOST
+  - TESTCONTAINERS_RYUK_DISABLED
+e2e_register:
+  carrier: none
+  absent_reason: 'No end-to-end tier: TelegramJourneyIT is an in-process integration test, not a scenario driven against a deployed stack.'
+  revisit_when: A scenario is driven against a deployed target (staging) rather than in-process.
+executed:
+  carrier: none
+  absent_reason: No command reads a declared-versus-ran count for a run yet.
+  revisit_when: The JUnit XML counts under */build/test-results are wired into a command.
+checks_local: []
+already_run:
+  never_guard: []
+  escape: SYMPTREE_RUN_ANYWAY
+spend_guard:
+  deny:
+  - command: scripts/deploy.sh
+    args_match: --env[ =]staging\b
+    reason: Replaces the live containers on the staging box; undoing it is a second deploy.
+  approval: per_invocation
+command_position:
+  launchers:
+  - command: bash
+    string_flags:
+    - -c
+    - -lc
+  - command: sh
+    string_flags:
+    - -c
+    - -lc
+  - command: zsh
+    string_flags:
+    - -c
+    - -lc
+body_sections: []
+live_guard:
+  session_tools:
+  - command: ssh
+    valued_flags:
+    - -i
+    - -p
+    - -l
+    - -J
+    - -o
+  - command: scp
+    valued_flags:
+    - -i
+    - -P
+    - -J
+    - -o
+  allowlist: $HOME/.config/mjolnir/symptree.not-live
+context_guard:
+  unbounded: []
+  never_bound: []
+  reread: refuse
+session:
+  parts:
+  - tracker
+  - memory
+  - commit
+memory:
+  carrier: derived
+  write_from: main_tree
+people:
+  carrier: none
+  absent_reason: 'Solo project: one person holds every role, so a map would distinguish roles nobody holds separately.'
+  revisit_when: A second person takes work from this backlog.
+private:
+  carrier: file
+  source: .claude/mjolnir.private.yaml
+  keys:
+  - ordering.record.dir
+loop_exempt:
+  classes:
+  - name: prose
+    paths:
+    - '*.md'
+    - admin-panel/*.md
+    kinds:
+    - documentation
+    - factual_correction
+  - name: tooling
+    paths:
+    - .claude/*
+    - '*.gitignore'
+    kinds:
+    - tooling
+    - ignore_file
+  borderline: ask
+  destination: null
+test_tiers:
+  carrier: list
+  tiers:
+  - tier: integration
+    needs:
+    - dependency
+    stood_up_by: run
+    started: automatic
+    selects: 'Every JUnit test under core/ and messaging/ (the Testcontainers-backed ones start their own Postgres) plus the admin-panel Vitest suite: the aggregate ./gradlew test'
+    workflow: CI
+reversals:
+- trigger: work_added_under_a_finished_item
+  to_role: initial
+  writer: procedure
+deploy:
+- name: staging
+  not_live: false
+  invoke: command
+  command: scripts/deploy.sh --env staging --all
+  advances: none
+  grouping: none
+  requires_role: none
+  publishes: false
+- name: local
+  not_live: true
+  invoke: command
+  command: scripts/deploy.sh --env local --all
+  advances: none
+  grouping: none
+  requires_role: none
+  publishes: false
+release:
+  carrier: list
+  files:
+  - path: build.gradle.kts
+    kind: regex
+    pattern: version = "(?P<version>\d+\.\d+\.\d+(?:-SNAPSHOT)?)"
+    replace: version = "{version}"
+  - path: CHANGELOG.md
+    kind: changelog
+  - path: README.md
+    kind: regex
+    pattern: 'Latest: \*\*v(?P<version>\d+\.\d+\.\d+) — '
+    replace: 'Latest: **v{version} — '
+    optional: true
+  publishes_packages: false
+  changelog_ci_owned: false
+  development:
+    suffix: -SNAPSHOT
+    next: minor
+billing:
+  carrier: none
+  absent_reason: Nobody is invoiced for work on this project.
+  revisit_when: Work on this repository is billed to somebody.
+documents:
+  carrier: list
+  files:
+  - '*.md'
+  - admin-panel/*.md
+  entry_points:
+  - README.md
+  - CLAUDE.md
+  - admin-panel/README.md
+  graph:
+  - document: CHANGELOG.md
+    may_name:
+    - CONTRIBUTING.md
+    - README.md
+    - SECURITY.md
+    derived_from: []
+  - document: CLAUDE.md
+    may_name:
+    - CHANGELOG.md
+    - README.md
+    derived_from: []
+  - document: CONTRIBUTING.md
+    may_name: []
+    derived_from: []
+  - document: README.md
+    may_name:
+    - CONTRIBUTING.md
+    - SECURITY.md
+    derived_from: []
+  - document: SECURITY.md
+    may_name:
+    - README.md
+    derived_from: []
+  - document: admin-panel/README.md
+    may_name: []
+    derived_from: []
+  forbidden: []
+  quoted: []
+spec_corpus:
+  carrier: none
+  absent_reason: 'specs/ lives in this repository, but there is no copy per version: no version branches or tags exist, so no ref holds the specification as it stood for a version and the corpus would read the integration branch for every item.'
+  revisit_when: Versions are cut as tags or branches, so a version milestone can name the ref its specification is read at.
+verify:
+  carrier: none
+  absent_reason: Staging reports no commit identity (/health carries none and deploy.sh records no SHA), and the open/closed ladder has no accepted state for a verdict to be recorded as.
+  revisit_when: The running target reports the commit it serves, and the status ladder gains a deployed/accepted state.
+built_check:
+  points:
+  - file
+  - start
+  on_finding: report
+approach_ask:
+  asked: never
+contract:
+  scope: none
+critics: 1
+goal:
+  source: condition
+  budget: 3
+  on_spent: stop
+orchestration:
+  research: none
+  item: none
+  milestone: none
+  width: 1
+merge:
+  mode: ask
