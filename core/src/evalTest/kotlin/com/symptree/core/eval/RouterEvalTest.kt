@@ -1,10 +1,12 @@
 package com.symptree.core.eval
 
+import com.symptree.core.config.CoreConfig
 import com.symptree.core.llm.AlgorithmCandidate
 import com.symptree.core.llm.AlgorithmSelection
 import com.symptree.core.llm.Intent
 import com.symptree.core.llm.IntentClassification
 import com.symptree.core.llm.LlmRouterClient
+import com.symptree.core.llm.OpenAiLlmRouterClient
 import com.symptree.core.llm.OptionMapping
 import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.AlgorithmMetadata
@@ -14,7 +16,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -103,11 +108,20 @@ class RouterEvalTest {
         RouterEval(
             env = env,
             resultsDir = resultsDir,
-            clientFactory = { _, _ -> onClient(); client },
+            clientFactory = { apiKey, model ->
+                clientsBuilt += apiKey to model
+                onClient()
+                client
+            },
             commit = { "0123456789abcdef0123456789abcdef01234567" },
-            isKeyRejection = { it is KeyRejected },
+            isKeyRejection = isOpenAiKeyRejection,
             now = { Instant.parse("2026-12-08T10:15:30Z") },
         )
+
+    /** The key and the model each client was built with, in order. */
+    private val clientsBuilt = mutableListOf<Pair<String, String>>()
+
+    private fun filesWritten(): List<Path> = Files.list(resultsDir).use { it.toList() }
 
     private fun outcomes(client: LlmRouterClient, vararg cases: EvalCase): List<CaseOutcome> =
         runBlocking { EvalRunner(client, trees).run(cases.toList()) }
@@ -121,20 +135,108 @@ class RouterEvalTest {
                 runBlocking { eval(env, onClient = { clientBuilt = true }).run(allCases, trees) }
             }
             assertFalse(clientBuilt, "a client was built for env=$env")
-            assertEquals(emptyList(), Files.list(resultsDir).use { it.toList() }, "a file was written for env=$env")
+            assertEquals(emptyList(), filesWritten(), "a file was written for env=$env")
         }
     }
 
-    private class KeyRejected(message: String) : RuntimeException(message)
+    @Test
+    fun `a key the provider answers 401 to is a refusal that writes no file and repeats nothing of the key`() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(401)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"error":{"message":"Incorrect API key provided: sk-re*****test.",""" +
+                        """"type":"invalid_request_error","code":"invalid_api_key"}}""",
+                ),
+        )
+        server.start()
+        try {
+            // The production client and the production reading of a rejected key, against a local server.
+            val eval = RouterEval(
+                env = mapOf("OPENAI_API_KEY" to "sk-rejected-test"),
+                resultsDir = resultsDir,
+                clientFactory = { apiKey, model ->
+                    OpenAiLlmRouterClient(apiKey = apiKey, baseUrl = server.url("/v1").toString(), model = model)
+                },
+                commit = { "0123456789abcdef0123456789abcdef01234567" },
+                isKeyRejection = isOpenAiKeyRejection,
+            )
+            val refusal = assertFailsWith<EvalRefusedException> { runBlocking { eval.run(allCases, trees) } }
+
+            assertFalse("sk-re" in refusal.message.orEmpty(), "the refusal repeats the provider's echo of the key")
+            assertEquals(emptyList(), filesWritten())
+            assertEquals(1, server.requestCount, "the run went on calling after the key was rejected")
+        } finally {
+            server.shutdown()
+        }
+    }
 
     @Test
-    fun `a key the provider rejects is a refusal that writes no file and repeats nothing of the key`() {
-        val client = ScriptedClient(option = { throw KeyRejected("401: incorrect key sk-re*****test") })
-        val refusal = assertFailsWith<EvalRefusedException> {
-            runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-rejected-test"), client).run(allCases, trees) }
+    fun `a failed call's message is recorded without the key or the provider's echo of it`() {
+        val key = "sk-real-key-for-this-test"
+        val client = ScriptedClient(intent = { error("quota exceeded for $key (shown as sk-re*****test)") })
+        val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to key), client).run(allCases, trees) }
+
+        val text = Files.readString(file)
+        val failed = Json.decodeFromString<EvalResults>(text).cases.first()
+        assertTrue("quota exceeded" in assertNotNull(failed.error), "the failure itself was dropped: ${failed.error}")
+        assertFalse(key in text, "the model key was written to the results file")
+        assertFalse("sk-re" in text, "the provider's echo of the key was written to the results file")
+    }
+
+    @Test
+    fun `a run in which no case gets an answer fails and writes no file`() {
+        val client = ScriptedClient(
+            intent = { error("404 no such model") },
+            tree = { error("404 no such model") },
+            option = { error("404 no such model") },
+        )
+        val failure = assertFailsWith<EvalRefusedException> {
+            runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real"), client).run(allCases, trees) }
         }
-        assertFalse("sk-re" in refusal.message.orEmpty(), "the refusal repeats the provider's echo of the key")
-        assertEquals(emptyList(), Files.list(resultsDir).use { it.toList() })
+        assertTrue("404 no such model" in failure.message.orEmpty(), "the failure does not say why: ${failure.message}")
+        assertEquals(emptyList(), filesWritten())
+    }
+
+    @Test
+    fun `the placeholder refused before any call is the key the env example ships`() {
+        // Gradle runs a module's tests from the module directory; .env.example is at the repository root.
+        val example = File("../.env.example").readLines()
+        assertTrue(
+            "OPENAI_API_KEY=${RouterEval.PLACEHOLDER_KEY}" in example,
+            ".env.example no longer ships ${RouterEval.PLACEHOLDER_KEY} as OPENAI_API_KEY",
+        )
+    }
+
+    @Test
+    fun `the recorded commit is HEAD, marked dirty when the tree has uncommitted changes`(@TempDir repo: Path) {
+        fun git(vararg args: String): String {
+            val process = ProcessBuilder("git", *args).directory(repo.toFile()).redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+            assertEquals(0, process.waitFor(), "git ${args.joinToString(" ")}: $output")
+            return output
+        }
+        git("init", "-q")
+        Files.writeString(repo.resolve("tracked.txt"), "one\n")
+        git("add", "tracked.txt")
+        git("-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one")
+        val sha = git("rev-parse", "HEAD")
+
+        assertEquals(sha, headCommit(repo.toFile()))
+
+        Files.writeString(repo.resolve("tracked.txt"), "two\n")
+        assertEquals("$sha-dirty", headCommit(repo.toFile()))
+    }
+
+    @Test
+    fun `latency is the time the call took, in whole milliseconds`() {
+        // The clock is read once before the call and once after it: 2 ms in, 1 502.9 ms out.
+        val readings = ArrayDeque(listOf(2_000_000L, 1_502_900_000L))
+        val runner = EvalRunner(ScriptedClient(), trees, nanoTime = { readings.removeFirst() })
+        val outcome = runBlocking { runner.run(listOf(intentCase)) }.single()
+        assertEquals(1_500, outcome.latencyMs)
     }
 
     @Test
@@ -144,6 +246,7 @@ class RouterEvalTest {
             eval(mapOf("OPENAI_API_KEY" to key, "OPENAI_MODEL" to "model-under-test")).run(allCases, trees)
         }
 
+        assertEquals(listOf(key to "model-under-test"), clientsBuilt, "the client was not built for the configured key and model")
         assertEquals(resultsDir, file.parent)
         val text = Files.readString(file)
         val results = Json.decodeFromString<EvalResults>(text)
@@ -171,7 +274,8 @@ class RouterEvalTest {
     @Test
     fun `the model defaults to the one core runs when OPENAI_MODEL is unset`() {
         val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real")).run(listOf(intentCase), trees) }
-        assertEquals("gpt-4o-2024-08-06", Json.decodeFromString<EvalResults>(Files.readString(file)).model)
+        assertEquals(CoreConfig.DEFAULT_OPENAI_MODEL, Json.decodeFromString<EvalResults>(Files.readString(file)).model)
+        assertEquals(listOf("sk-real" to CoreConfig.DEFAULT_OPENAI_MODEL), clientsBuilt)
     }
 
     @Test

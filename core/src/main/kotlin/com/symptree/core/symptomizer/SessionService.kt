@@ -244,14 +244,7 @@ class SessionService(
         }
         val candidates = enabledIds.mapNotNull { id ->
             val algo = algorithmRepo.findById(id) ?: return@mapNotNull null
-            val displayName = algo.metadata.name[session.language]
-                ?: algo.metadata.name["ru"]
-                ?: algo.metadata.name.values.firstOrNull().orEmpty()
-            AlgorithmCandidate(
-                id = id,
-                displayName = displayName,
-                category = algo.metadata.category,
-            )
+            AlgorithmCandidate.of(id, algo, session.language)
         }
         val selection = try {
             llm.selectAlgorithm(

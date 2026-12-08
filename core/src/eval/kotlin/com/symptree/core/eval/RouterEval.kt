@@ -18,7 +18,11 @@ class EvalRefusedException(message: String) : RuntimeException(message)
 
 /**
  * What one eval run writes to its results file. The model key is never part
- * of it.
+ * of it: a failed call's message is recorded with the key, and anything shaped
+ * like one, taken out.
+ *
+ * @property commit the commit the run was taken at, suffixed `-dirty` where
+ *                  the working tree held uncommitted changes.
  */
 @Serializable
 data class EvalResults(
@@ -50,7 +54,8 @@ class RouterEval(
     /**
      * @return the results file written.
      * @throws EvalRefusedException when the environment holds no real model
-     *         key, or the provider rejects the one it holds.
+     *         key, the provider rejects the one it holds, or no case got an
+     *         answer from the model.
      */
     suspend fun run(cases: List<EvalCase>, trees: List<Algorithm>): Path {
         val apiKey = env["OPENAI_API_KEY"].orEmpty()
@@ -64,7 +69,14 @@ class RouterEval(
         val sha = commit()
         val date = now().truncatedTo(ChronoUnit.SECONDS)
 
-        val outcomes = EvalRunner(clientFactory(apiKey, model), trees, isKeyRejection).run(cases)
+        val redact = { text: String -> text.replace(apiKey, REDACTED).replace(KEY_SHAPED, REDACTED) }
+        val outcomes = EvalRunner(clientFactory(apiKey, model), trees, isKeyRejection, redact).run(cases)
+        if (outcomes.isNotEmpty() && outcomes.all { it.error != null }) {
+            throw EvalRefusedException(
+                "No case got an answer from $model, so there is nothing to record and no results file " +
+                    "was written. The first failure: ${outcomes.first().error}",
+            )
+        }
 
         val results = EvalResults(commit = sha, date = date.toString(), model = model, cases = outcomes)
         Files.createDirectories(resultsDir)
@@ -76,6 +88,11 @@ class RouterEval(
     companion object {
         /** The key `.env.example` ships so core boots; no model answers to it. */
         const val PLACEHOLDER_KEY = "sk-placeholder-button-only-mode"
+
+        private const val REDACTED = "[redacted]"
+
+        /** A provider's own echo of a key, masked or not: `sk-` and what follows it. */
+        private val KEY_SHAPED = Regex("""sk-[^\s"',;)]*""")
 
         private const val SHORT_SHA = 7
         private val FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)

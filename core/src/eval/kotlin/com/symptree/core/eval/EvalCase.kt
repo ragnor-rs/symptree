@@ -67,7 +67,7 @@ data class OptionCase(
     override val note: String,
 ) : EvalCase
 
-/** Reads the case set and the tree catalogue on the eval classpath. */
+/** Reads the eval fixtures (`core/src/test/resources/eval/`): the case set and the tree catalogue. */
 object EvalFixtures {
     private const val CASES = "/eval/cases.json"
     private const val TREES = "/eval/algorithms"
@@ -83,7 +83,7 @@ object EvalFixtures {
         return parseCases(stream.bufferedReader().use { it.readText() })
     }
 
-    /** The eval-only tree catalogue (`core/src/test/resources/eval/algorithms/`), by file name. */
+    /** The eval-only tree catalogue, ordered by file name. */
     fun trees(): List<Algorithm> {
         val dir = checkNotNull(EvalFixtures::class.java.getResource(TREES)) {
             "Eval tree catalogue $TREES is not on the classpath."

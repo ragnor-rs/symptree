@@ -211,13 +211,17 @@ run that **spends money per call**:
 OPENAI_API_KEY=sk-... ./gradlew :core:routerEval
 ```
 
-It runs every case in `core/src/eval/resources/eval/cases.json` through the
+It runs every case in `core/src/test/resources/eval/cases.json` through the
 production router client and validator against `OPENAI_MODEL` (the default is
 the model core runs), and writes
-`build/router-eval/router-eval-<date>-<commit>.json`: the commit, the date, the
-model and each case's raw outcome. The key is never written. With no key, the
-`.env.example` placeholder, or a key the provider rejects, the command refuses
-to run and writes nothing.
+`eval-results/router-eval-<date>-<commit>.json` (git-ignored, and untouched by
+`./gradlew clean`): the commit, the date, the model and each case's raw outcome.
+The commit is suffixed `-dirty` when the working tree has uncommitted changes.
+The key is never written: a failed call's message is recorded with the key, and
+anything shaped like one, taken out. With no key, the `.env.example`
+placeholder, or a key the provider rejects, the command refuses to run and
+writes nothing; it also writes nothing and fails when no case gets an answer
+from the model.
 
 The eval code lives in `core`'s `eval` source set, which `./gradlew detekt test`
 neither compiles nor runs and which no fat jar carries. The harness's own tests

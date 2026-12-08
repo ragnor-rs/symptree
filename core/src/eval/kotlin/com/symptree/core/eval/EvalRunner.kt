@@ -46,11 +46,15 @@ data class CaseOutcome(
  * Runs eval cases through [client] and the production `RouterValidator`, with
  * the thresholds `SessionService` passes, so a rejection is recorded as the
  * bot would see it.
+ *
+ * @param isKeyRejection whether a failed call is the provider rejecting the key.
+ * @param redact         applied to a failed call's message before it is recorded.
  */
 class EvalRunner(
     private val client: LlmRouterClient,
     private val trees: List<Algorithm>,
     private val isKeyRejection: (Exception) -> Boolean = { false },
+    private val redact: (String) -> String = { it },
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
 
@@ -58,7 +62,6 @@ class EvalRunner(
      * @throws EvalRefusedException when a call fails with what [isKeyRejection]
      *         reads as the provider rejecting the model key.
      */
-
     suspend fun run(cases: List<EvalCase>): List<CaseOutcome> = cases.map { runCase(it) }
 
     private suspend fun runCase(case: EvalCase): CaseOutcome {
@@ -83,7 +86,7 @@ class EvalRunner(
                     "The model provider rejected OPENAI_API_KEY. Refusing to run: the eval needs a real model key.",
                 )
             }
-            Result(error = "${e::class.simpleName}: ${e.message}")
+            Result(error = redact("${e::class.simpleName}: ${e.message}"))
         }
         return CaseOutcome(
             name = case.name,
@@ -111,15 +114,7 @@ class EvalRunner(
     private suspend fun tree(case: TreeCase): Result {
         // Candidate ids are positions in the catalogue, as the model sees row ids in production.
         val byId = trees.withIndex().associate { (index, tree) -> index + 1L to tree }
-        val candidates = byId.map { (id, tree) ->
-            AlgorithmCandidate(
-                id = id,
-                displayName = tree.metadata.name[case.language]
-                    ?: tree.metadata.name["ru"]
-                    ?: tree.metadata.name.values.firstOrNull().orEmpty(),
-                category = tree.metadata.category,
-            )
-        }
+        val candidates = byId.map { (id, tree) -> AlgorithmCandidate.of(id, tree, case.language) }
         val selection = client.selectAlgorithm(case.message, case.language, candidates)
         val raw = buildJsonObject {
             put("selected_id", selection.selectedId?.let { JsonPrimitive(it) } ?: JsonNull)

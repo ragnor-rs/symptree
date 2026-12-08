@@ -3,6 +3,7 @@ package com.symptree.core.eval
 import com.openai.errors.UnauthorizedException
 import com.symptree.core.llm.OpenAiLlmRouterClient
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -15,8 +16,8 @@ fun main(args: Array<String>) {
         env = System.getenv(),
         resultsDir = Path.of(args.single()),
         clientFactory = { apiKey, model -> OpenAiLlmRouterClient(apiKey = apiKey, model = model) },
-        commit = ::headCommit,
-        isKeyRejection = { it is UnauthorizedException },
+        commit = { headCommit(File(".")) },
+        isKeyRejection = isOpenAiKeyRejection,
     )
     val file = try {
         runBlocking { eval.run(EvalFixtures.cases(), EvalFixtures.trees()) }
@@ -29,8 +30,21 @@ fun main(args: Array<String>) {
     exitProcess(0)
 }
 
-private fun headCommit(): String {
-    val process = ProcessBuilder("git", "rev-parse", "HEAD").redirectErrorStream(true).start()
+/** OpenAI answers a key it does not accept with a 401, which its SDK throws as this. */
+val isOpenAiKeyRejection: (Exception) -> Boolean = { it is UnauthorizedException }
+
+/**
+ * The commit checked out in [dir]'s repository, suffixed `-dirty` where the
+ * working tree holds changes that commit does not.
+ */
+fun headCommit(dir: File): String {
+    val sha = git(dir, "rev-parse", "HEAD")
+    val dirty = git(dir, "status", "--porcelain").isNotEmpty()
+    return if (dirty) "$sha-dirty" else sha
+}
+
+private fun git(dir: File, vararg args: String): String {
+    val process = ProcessBuilder("git", *args).directory(dir).redirectErrorStream(true).start()
     val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
     check(process.waitFor() == 0) { "Could not read the commit the eval runs at: $output" }
     return output
