@@ -75,6 +75,12 @@ specs/
 # Compile only (fast feedback)
 ./gradlew compileKotlin compileTestKotlin
 
+# Score the LLM router against the real model (outside the gate; spends money; needs a real OPENAI_API_KEY)
+./gradlew :core:routerEval
+
+# Test the eval harness itself (outside the gate; no real model)
+./gradlew :core:routerEvalTest
+
 # Run backend locally (after shadowJar)
 java -jar core/build/libs/core.jar
 

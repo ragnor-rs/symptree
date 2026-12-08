@@ -202,6 +202,32 @@ daemon. Verify properly with:
 
 Current suite: 437 tests (core 351, messaging 51, admin-panel 35).
 
+### LLM router eval
+
+The gate never calls a real model. Scoring the real one is a separate, on-demand
+run that **spends money per call**:
+
+```bash
+OPENAI_API_KEY=sk-... ./gradlew :core:routerEval
+```
+
+It runs every case in `core/src/test/resources/eval/cases.json` through the
+production router client and validator against `OPENAI_MODEL` (the default is
+the model core runs), and writes
+`eval-results/router-eval-<date>-<commit>.json` (git-ignored, and untouched by
+`./gradlew clean`): the commit, the date, the model and each case's raw outcome.
+The commit is suffixed `-dirty` when the working tree has uncommitted changes.
+The key is never written: a failed call's message is recorded with the key, and
+anything shaped like one, taken out. With no key, the `.env.example`
+placeholder, or a key the provider rejects, the command refuses to run and
+writes nothing; it also writes nothing and fails when no case gets an answer
+from the model.
+
+The eval code lives in `core`'s `eval` source set, which `./gradlew detekt test`
+neither compiles nor runs and which no fat jar carries. The harness's own tests
+use a stand-in client and run with `./gradlew :core:routerEvalTest`, also
+outside the gate.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and
 [SECURITY.md](SECURITY.md) for vulnerability reporting.
 
