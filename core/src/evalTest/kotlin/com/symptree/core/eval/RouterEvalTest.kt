@@ -8,6 +8,7 @@ import com.symptree.core.llm.IntentClassification
 import com.symptree.core.llm.LlmRouterClient
 import com.symptree.core.llm.OpenAiLlmRouterClient
 import com.symptree.core.llm.OptionMapping
+import com.symptree.core.llm.TokenUsage
 import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.AlgorithmMetadata
 import com.symptree.core.symptomizer.Option
@@ -107,18 +108,44 @@ class RouterEvalTest {
 
     private val trees = listOf(tree("tree_a", "А по-русски", "А қазақша", "a"), tree("tree_b", "Б по-русски", "Б қазақша", "b"))
 
-    private fun eval(env: Map<String, String>, client: LlmRouterClient = ScriptedClient(), onClient: () -> Unit = {}) =
+    /** Holds the history file and the README, apart from [resultsDir]. */
+    @TempDir
+    lateinit var workDir: Path
+
+    private val historyFile: Path get() = workDir.resolve("history.jsonl")
+
+    private val readme: Path
+        get() = workDir.resolve("README.md").also {
+            if (Files.notExists(it)) {
+                Files.writeString(it, "# Project\n\n${EvalReport.README_START}\nno run yet\n${EvalReport.README_END}\n\n## After\n")
+            }
+        }
+
+    /** What the client under test reports its token usage to; set when the client is built. */
+    private var reportUsage: (TokenUsage) -> Unit = {}
+
+    private fun eval(
+        env: Map<String, String>,
+        client: LlmRouterClient = ScriptedClient(),
+        now: String = "2026-12-08T10:15:30Z",
+        prices: (String) -> TokenPrices? = { null },
+        onClient: () -> Unit = {},
+    ) =
         RouterEval(
             env = env,
             resultsDir = resultsDir,
-            clientFactory = { apiKey, model ->
+            historyFile = historyFile,
+            readme = readme,
+            clientFactory = { apiKey, model, onUsage ->
                 clientsBuilt += apiKey to model
+                reportUsage = onUsage
                 onClient()
                 client
             },
             commit = { "0123456789abcdef0123456789abcdef01234567" },
             isKeyRejection = isOpenAiKeyRejection,
-            now = { Instant.parse("2026-12-08T10:15:30Z") },
+            now = { Instant.parse(now) },
+            prices = prices,
         )
 
     /** The key and the model each client was built with, in order. */
@@ -160,7 +187,9 @@ class RouterEvalTest {
             val eval = RouterEval(
                 env = mapOf("OPENAI_API_KEY" to "sk-rejected-test"),
                 resultsDir = resultsDir,
-                clientFactory = { apiKey, model ->
+                historyFile = historyFile,
+                readme = readme,
+                clientFactory = { apiKey, model, _ ->
                     OpenAiLlmRouterClient(apiKey = apiKey, baseUrl = server.url("/v1").toString(), model = model)
                 },
                 commit = { "0123456789abcdef0123456789abcdef01234567" },
@@ -180,7 +209,7 @@ class RouterEvalTest {
     fun `a failed call's message is recorded without the key or the provider's echo of it`() {
         val key = "sk-real-key-for-this-test"
         val client = ScriptedClient(intent = { error("quota exceeded for $key (shown as sk-re*****test)") })
-        val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to key), client).run(allCases, trees) }
+        val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to key), client).run(allCases, trees) }.file
 
         val text = Files.readString(file)
         val failed = Json.decodeFromString<EvalResults>(text).cases.first()
@@ -247,7 +276,7 @@ class RouterEvalTest {
         val key = "sk-real-key-for-this-test"
         val file = runBlocking {
             eval(mapOf("OPENAI_API_KEY" to key, "OPENAI_MODEL" to "model-under-test")).run(allCases, trees)
-        }
+        }.file
 
         assertEquals(listOf(key to "model-under-test"), clientsBuilt, "the client was not built for the configured key and model")
         assertEquals(resultsDir, file.parent)
@@ -276,9 +305,74 @@ class RouterEvalTest {
 
     @Test
     fun `the model defaults to the one core runs when OPENAI_MODEL is unset`() {
-        val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real")).run(listOf(intentCase), trees) }
+        val file = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real")).run(listOf(intentCase), trees) }.file
         assertEquals(CoreConfig.DEFAULT_OPENAI_MODEL, Json.decodeFromString<EvalResults>(Files.readString(file)).model)
         assertEquals(listOf("sk-real" to CoreConfig.DEFAULT_OPENAI_MODEL), clientsBuilt)
+    }
+
+    @Test
+    fun `each run appends a record to the history and the README shows the latest one`() {
+        val env = mapOf("OPENAI_API_KEY" to "sk-real", "OPENAI_MODEL" to "model-under-test")
+        runBlocking { eval(env, now = "2026-12-08T10:15:30Z").run(allCases, trees) }
+        runBlocking {
+            eval(env, ScriptedClient(intent = { IntentClassification(Intent.SYMPTOM, 0.9, null) }), now = "2026-12-09T11:00:00Z")
+                .run(allCases, trees)
+        }
+
+        val records = EvalHistory.read(historyFile)
+        assertEquals(listOf("2026-12-08T10:15:30Z", "2026-12-09T11:00:00Z"), records.map { it.date })
+        assertEquals(listOf("model-under-test", "model-under-test"), records.map { it.model })
+        assertEquals("0123456789abcdef0123456789abcdef01234567", records.first().commit)
+        assertEquals(3, records.first().cases)
+        // The first run answered its Russian intent case as expected and the second did not.
+        assertEquals(
+            listOf(Rate(1, 1), Rate(0, 1)),
+            records.map { it.scores.languages.getValue("ru").calls.getValue("intent").accuracy },
+        )
+
+        val shown = Files.readString(readme)
+        assertTrue("2026-12-09T11:00:00Z" in shown, "the README does not show the latest record:\n$shown")
+        assertFalse("2026-12-08T10:15:30Z" in shown, "the README still shows the record before the latest")
+        assertFalse("no run yet" in shown, "the README block was added to rather than replaced")
+        assertTrue(shown.startsWith("# Project\n\n${EvalReport.README_START}\n"), "the text before the block changed")
+        assertTrue(shown.endsWith("\n${EvalReport.README_END}\n\n## After\n"), "the text after the block changed")
+    }
+
+    @Test
+    fun `a README with no block for the record costs the run neither its record nor its report`() {
+        Files.writeString(readme, "# Project\n\nNo markers here.\n")
+        val client = ScriptedClient(intent = { IntentClassification(Intent.SYMPTOM, 0.9, null) })
+        val run = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real"), client).run(allCases, trees) }
+
+        assertTrue("README.md" in assertNotNull(run.readmeError), "the run does not say the README was not updated")
+        assertEquals(listOf("intent-case"), run.failing.map { it.name }, "the failing cases were lost with the README")
+        assertEquals(3, run.record.cases)
+        assertEquals(1, EvalHistory.read(historyFile).size, "the run that was paid for left no record")
+        assertEquals("# Project\n\nNo markers here.\n", Files.readString(readme))
+    }
+
+    @Test
+    fun `the usage a call reports is recorded on its case and priced into the record`() {
+        val client = ScriptedClient(
+            intent = {
+                reportUsage(TokenUsage(promptTokens = 1_000, completionTokens = 100))
+                IntentClassification(Intent.BOOKING, 0.9, null)
+            },
+            // The tree call reports nothing; the option call reports its own.
+            option = {
+                reportUsage(TokenUsage(promptTokens = 3_000, completionTokens = 300))
+                OptionMapping("yes", 0.9, null)
+            },
+        )
+        val run = runBlocking {
+            eval(mapOf("OPENAI_API_KEY" to "sk-real"), client, prices = { TokenPrices(2.0, 8.0) }).run(allCases, trees)
+        }
+
+        val cases = Json.decodeFromString<EvalResults>(Files.readString(run.file)).cases
+        assertEquals(listOf<Long?>(1_000, null, 3_000), cases.map { it.promptTokens })
+        assertEquals(listOf<Long?>(100, null, 300), cases.map { it.completionTokens })
+        // (1 000 × $2 + 100 × $8) + (3 000 × $2 + 300 × $8), per million tokens.
+        assertEquals(0.0112, assertNotNull(run.record.scores.costUsd), 1e-9)
     }
 
     @Test

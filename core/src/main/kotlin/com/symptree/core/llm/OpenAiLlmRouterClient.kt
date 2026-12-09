@@ -14,6 +14,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Duration
 
+/** The tokens one completion was billed for, as the provider reports them. */
+data class TokenUsage(val promptTokens: Long, val completionTokens: Long)
+
 /**
  * AC-PWVTT4.5 — M2 default `LlmRouterClient` impl backed by OpenAI Chat
  * Completions with **structured outputs** (JSON Schema). The schema is
@@ -31,10 +34,13 @@ import java.time.Duration
  * @property openAiClient configured OpenAI Java SDK client.
  * @property model        Chat Completions model name. Defaults to a 2024-08-06
  *                        snapshot supporting Structured Outputs.
+ * @property onUsage      handed the token usage of every completion that
+ *                        reports one, before its content is parsed.
  */
 class OpenAiLlmRouterClient(
     private val openAiClient: OpenAIClient,
     private val model: String = DEFAULT_MODEL,
+    private val onUsage: (TokenUsage) -> Unit = {},
 ) : LlmRouterClient {
 
     /**
@@ -47,6 +53,7 @@ class OpenAiLlmRouterClient(
         baseUrl: String = "https://api.openai.com/v1",
         model: String = DEFAULT_MODEL,
         timeout: Duration = DEFAULT_TIMEOUT,
+        onUsage: (TokenUsage) -> Unit = {},
     ) : this(
         openAiClient = OpenAIOkHttpClient.builder()
             .apiKey(apiKey)
@@ -58,6 +65,7 @@ class OpenAiLlmRouterClient(
             .maxRetries(0)
             .build(),
         model = model,
+        onUsage = onUsage,
     )
 
     override suspend fun selectAlgorithm(
@@ -236,6 +244,7 @@ class OpenAiLlmRouterClient(
     private suspend fun callOpenAi(params: ChatCompletionCreateParams): String =
         withContext(Dispatchers.IO) {
             val completion = openAiClient.chat().completions().create(params)
+            completion.usage().ifPresent { onUsage(TokenUsage(it.promptTokens(), it.completionTokens())) }
             val choice = completion.choices().firstOrNull()
                 ?: error("OpenAI returned an empty choices array")
             val content = choice.message().content().orElse("")

@@ -8,24 +8,39 @@ import java.nio.file.Path
 import kotlin.system.exitProcess
 
 /**
- * Entry point of `./gradlew :core:routerEval`. The one argument is the
- * directory the results file is written under.
+ * Entry point of `./gradlew :core:routerEval`. The arguments are the directory
+ * the results file is written under, the history file a record is appended to,
+ * and the README the latest record is shown in.
  */
 fun main(args: Array<String>) {
+    val (resultsDir, historyFile, readme) = args.map(Path::of)
     val eval = RouterEval(
         env = System.getenv(),
-        resultsDir = Path.of(args.single()),
-        clientFactory = { apiKey, model -> OpenAiLlmRouterClient(apiKey = apiKey, model = model) },
+        resultsDir = resultsDir,
+        historyFile = historyFile,
+        readme = readme,
+        clientFactory = { apiKey, model, onUsage ->
+            OpenAiLlmRouterClient(apiKey = apiKey, model = model, onUsage = onUsage)
+        },
         commit = { headCommit(File(".")) },
         isKeyRejection = isOpenAiKeyRejection,
     )
-    val file = try {
+    val run = try {
         runBlocking { eval.run(EvalFixtures.cases(), EvalFixtures.trees()) }
     } catch (e: EvalRefusedException) {
         System.err.println(e.message)
         exitProcess(1)
     }
-    println("Router eval results: $file")
+    println(EvalReport.table(run.record))
+    println()
+    println(EvalReport.failing(run.failing))
+    println()
+    println("Router eval results: ${run.file}")
+    println("Record appended to: $historyFile")
+    if (run.readmeError != null) {
+        System.err.println(run.readmeError)
+        exitProcess(1)
+    }
     // The OpenAI SDK's OkHttp threads are non-daemon and would hold the JVM open.
     exitProcess(0)
 }
