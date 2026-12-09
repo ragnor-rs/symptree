@@ -176,6 +176,8 @@ environment:
   - CLAUDE_PLUGIN_DATA
   - DOCKER_HOST
   - TESTCONTAINERS_RYUK_DISABLED
+  - CLAUDE_CODE_MESSAGING_TOKEN
+  - JIRA_API_TOKEN
 e2e_register:
   carrier: none
   absent_reason: 'No end-to-end tier: TelegramJourneyIT is an in-process integration test, not a scenario driven against a deployed stack.'
