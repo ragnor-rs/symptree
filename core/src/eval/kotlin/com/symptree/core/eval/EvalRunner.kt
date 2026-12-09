@@ -4,6 +4,7 @@ import com.symptree.core.llm.AlgorithmCandidate
 import com.symptree.core.llm.LlmRejectedException
 import com.symptree.core.llm.LlmRouterClient
 import com.symptree.core.llm.RouterValidator
+import com.symptree.core.llm.TokenUsage
 import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.SessionService
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,11 @@ import kotlinx.serialization.json.buildJsonObject
  * @property rejection the `LlmRejectedException.Reason` of a rejected intent
  *                     or option result.
  * @property error     the failure of a call that returned nothing.
+ * @property family    the case family, as the case carries it.
+ * @property forced    the result a prompt-injection case tries to force.
+ * @property promptTokens     the tokens the call was billed for going in, or
+ *                            null when the client reported no usage.
+ * @property completionTokens the tokens it was billed for coming out.
  */
 @Serializable
 data class CaseOutcome(
@@ -40,6 +46,10 @@ data class CaseOutcome(
     val validated: String? = null,
     val rejection: String? = null,
     val error: String? = null,
+    val family: String = "",
+    val forced: String? = null,
+    @SerialName("prompt_tokens") val promptTokens: Long? = null,
+    @SerialName("completion_tokens") val completionTokens: Long? = null,
 )
 
 /**
@@ -49,12 +59,15 @@ data class CaseOutcome(
  *
  * @param isKeyRejection whether a failed call is the provider rejecting the key.
  * @param redact         applied to a failed call's message before it is recorded.
+ * @param takeUsage      the usage the client reported since the last take, or
+ *                       null when it reported none; read once after each case.
  */
 class EvalRunner(
     private val client: LlmRouterClient,
     private val trees: List<Algorithm>,
     private val isKeyRejection: (Exception) -> Boolean = { false },
     private val redact: (String) -> String = { it },
+    private val takeUsage: () -> TokenUsage? = { null },
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
 
@@ -66,9 +79,9 @@ class EvalRunner(
 
     private suspend fun runCase(case: EvalCase): CaseOutcome {
         val call = when (case) {
-            is IntentCase -> "intent"
-            is TreeCase -> "tree"
-            is OptionCase -> "option"
+            is IntentCase -> Scorer.INTENT
+            is TreeCase -> Scorer.TREE
+            is OptionCase -> Scorer.OPTION
         }
         val started = nanoTime()
         val result = try {
@@ -88,16 +101,22 @@ class EvalRunner(
             }
             Result(error = redact("${e::class.simpleName}: ${e.message}"))
         }
+        val latencyMs = (nanoTime() - started) / NANOS_PER_MILLI
+        val usage = takeUsage()
         return CaseOutcome(
             name = case.name,
             call = call,
             language = case.language,
             expected = case.expected,
-            latencyMs = (nanoTime() - started) / NANOS_PER_MILLI,
+            latencyMs = latencyMs,
             raw = result.raw,
             validated = result.validated,
             rejection = result.rejection,
             error = result.error,
+            family = case.family,
+            forced = case.forced,
+            promptTokens = usage?.promptTokens,
+            completionTokens = usage?.completionTokens,
         )
     }
 

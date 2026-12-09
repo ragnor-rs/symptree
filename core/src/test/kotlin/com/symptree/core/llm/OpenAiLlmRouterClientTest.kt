@@ -106,6 +106,21 @@ class OpenAiLlmRouterClientTest {
     }
 
     @Test
+    fun `the token usage a completion reports is handed to onUsage`() {
+        // The recorded response reports 100 prompt tokens and 20 completion tokens.
+        server.enqueue(MockResponse().setResponseCode(200).setBody(readFixture("intent_symptom_high_confidence.json")))
+        val reported = mutableListOf<TokenUsage>()
+        val client = OpenAiLlmRouterClient(
+            apiKey = "test",
+            baseUrl = server.url("/v1").toString(),
+            onUsage = { reported += it },
+        )
+        runBlocking { client.classifyIntent("у меня болит голова", "ru", setOf(Intent.SYMPTOM, Intent.BOOKING)) }
+
+        assertEquals(listOf(TokenUsage(promptTokens = 100, completionTokens = 20)), reported)
+    }
+
+    @Test
     fun `AC-5 OpenAiLlmRouterClient implements the LlmRouterClient port`() {
         val client = OpenAiLlmRouterClient(apiKey = "test", baseUrl = server.url("/v1").toString())
         // Compile-time + runtime assertion of the port relationship.

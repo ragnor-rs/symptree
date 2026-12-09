@@ -78,7 +78,8 @@ dependencies {
     evalTest.implementationConfigurationName("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
-// Runs every eval case against the real model and writes a results file.
+// Runs every eval case against the real model, writes a results file, appends
+// a record to the tracked history and shows the latest record in the README.
 // Spends money per call; refuses to run without a real OPENAI_API_KEY.
 tasks.register<JavaExec>("routerEval") {
     group = "verification"
@@ -87,7 +88,11 @@ tasks.register<JavaExec>("routerEval") {
     mainClass.set("com.symptree.core.eval.RouterEvalMainKt")
     workingDir = rootProject.projectDir
     // Outside build/, so `clean` does not erase a run that was paid for.
-    args(rootProject.layout.projectDirectory.dir("eval-results").asFile.absolutePath)
+    args(
+        rootProject.layout.projectDirectory.dir("eval-results").asFile.absolutePath,
+        layout.projectDirectory.file("router-eval-history.jsonl").asFile.absolutePath,
+        rootProject.layout.projectDirectory.file("README.md").asFile.absolutePath,
+    )
 }
 
 // The eval harness's own tests: no real model, and not part of `test` or `check`.
