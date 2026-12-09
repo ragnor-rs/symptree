@@ -203,7 +203,7 @@ CREATE TABLE clinic_algorithms (
 CREATE TABLE sessions (
   id                   BIGSERIAL PRIMARY KEY,
   clinic_id            BIGINT NOT NULL REFERENCES clinics(id) ON DELETE RESTRICT,
-  platform             TEXT NOT NULL,        -- 'TELEGRAM' | 'WHATSAPP' | 'PATIENT_ACCOUNT' (core's `Platform`, the wire value)
+  platform             TEXT NOT NULL,        -- a value of core's `Platform` enum, by name (the wire value); the enum is the list
   platform_user_id     TEXT NOT NULL,        -- Telegram user id, WA phone, or a patient_accounts id
   language             TEXT NOT NULL,
   current_algorithm_id BIGINT REFERENCES algorithms(id),  -- nullable: pre-pick state
@@ -443,7 +443,7 @@ Auth: clinic-admin (machine) = static API key per clinic (`X-API-Key` header; M2
 
 **The contract is pinned by golden fixtures.** `contracts/ingress/outcomes/<Variant>.json` holds one full response envelope per variant, as `core`'s serializer emits it. `core`'s `IngressContractFixturesTest` fails and rewrites a fixture whenever the emitted JSON differs from the committed file, and every client that mirrors the DTOs decodes every fixture strictly in its own tests (`messaging`: `port/IngressContractFixturesTest`), so a field removed or renamed in `core` fails a client build. `contracts/README.md` states the workflow.
 
-**The `platform` field and patient accounts (FR-QS8646, issue #11).** `user.platform` must be one of core's `Platform` values: `TELEGRAM`, `WHATSAPP`, `PATIENT_ACCOUNT`; any other value → 400 `unknown_platform`. `PATIENT_ACCOUNT` is the one value for every channel with no messenger identity (the MCP gateway, the app). On it `user.id` is a patient account id, and the request must also carry that patient's token as `Authorization: Bearer <token>`, beside the ingress secret. `core` resolves the token itself: missing, unknown or revoked → 401 `patient_token_invalid`; issued for another clinic than `{slug}`, or standing for another account than `user.id` → 403 `patient_token_forbidden`. A refused turn opens no session. So clinic isolation on this platform does not rest on the client: a token for clinic A gets nothing from clinic B even from a holder of the ingress secret. The session is keyed `(PATIENT_ACCOUNT, account id, clinic)` and the one-active-session index of FR-PWVTT4 covers it unchanged.
+**The `platform` field and patient accounts (FR-QS8646, issue #11).** `user.platform` must be the name of a value of core's `Platform` enum (`core/.../model/Platform.kt`, the one list of them); any other value → 400 `unknown_platform`. `PATIENT_ACCOUNT` is the one value for every channel with no messenger identity (the MCP gateway, the app). On it `user.id` is a patient account id, and the request must also carry that patient's token as `Authorization: Bearer <token>`, beside the ingress secret. `core` resolves the token itself: missing, unknown or revoked → 401 `patient_token_invalid`; issued for another clinic than `{slug}`, or standing for another account than `user.id` → 403 `patient_token_forbidden`. A refused turn opens no session. So clinic isolation on this platform does not rest on the client: a token for clinic A gets nothing from clinic B even from a holder of the ingress secret. The session is keyed `(PATIENT_ACCOUNT, account id, clinic)` and the one-active-session index of FR-PWVTT4 covers it unchanged.
 
 The backend never holds a connection to Telegram or WhatsApp. The bot module owns all platform I/O **and all view concerns**.
 
@@ -479,7 +479,8 @@ class DataSourceRegistry(val sources: List<MedicalDataSource>)  // M2: exactly o
 data class DoctorRef(val sourceId: SourceId, val externalId: String, val identityId: Long,
                      val displayName: String, val specialistCodes: List<String>)
 data class Slot(val doctorRef: DoctorRef, val start: Instant, val end: Instant)
-data class PatientRef(val externalId: String?, val displayName: String?, val phone: String?, val languageCode: String)
+data class PatientRef(val externalId: String?, val displayName: String?, val phone: String?, val languageCode: String,
+                      val sessionId: Long? = null)  // symptree's own session; the internal source binds the booking to it
 data class BookingResult(val externalRef: String?, val confirmedSlot: Slot)  // externalRef NULL for internal bookings
 ```
 
@@ -574,11 +575,11 @@ Not in M2 — booking is internal (§ 3.4). The HL7v2 wire profiles (SIU^S12 boo
 - Every repo function takes `clinic_id: Long` as first parameter. There is no repo overload that omits it.
 - Routes resolve `clinic_id` at the route boundary (`/api/v1/clinics/{slug}/...`) by looking up the slug → `clinic_id` and validating the caller's API key against the clinic's hashed key. The resolved `clinic_id` is passed down as an explicit function parameter, never via a `ThreadLocal` or coroutine `Context` value.
 - Integration test: a clinic-A admin call to `/api/v1/clinics/clinic-b/...` returns 403, not 404 (don't leak existence).
-- A patient token carries no clinic of its own: its clinic is its account's (`patient_tokens.account_id → patient_accounts.clinic_id`), and ingress compares that clinic with the `{slug}` it resolved before it opens or reads a session (§ 3.2; `PatientIdentityRoutesTest`).
+- **The one exception to the first bullet is a lookup by patient token** (`PatientAccountRepo.findLiveByHash`, `revokeByHash`, `insertToken`). They take no `clinic_id` because the token is what names the clinic: nothing is known about the caller until it resolves. The clinic comes back from the lookup (`patient_tokens.account_id → patient_accounts.clinic_id`, stored nowhere else), and ingress compares it with the `{slug}` it resolved before it opens or reads a session (§ 3.2; `PatientIdentityRoutesTest`). Revoking needs no clinic either: presenting the token is the authority to revoke it.
 
 ### 4.5 Reminder scheduler
 
-- **No push to a platform without a chat (AC-QS8646.14).** `Platform.push` is false for `PATIENT_ACCOUNT`. `ReminderRepo.insertFromSession` inserts nothing for a session on such a platform, and the admin cancel path attempts no notification for one (it reports `notified: false`). Both read the session's `platform`; a patient account id never reaches `messaging`, which would read it as a messenger user id.
+- **No push to a platform without a chat (AC-QS8646.14).** `Platform.push` is false for `PATIENT_ACCOUNT`. Three guards read the session's `platform`: `ReminderRepo.insertFromSession` inserts nothing for a session on such a platform; `ReminderRepo.claimDueBatch` never claims a reminder of one, however the row came to exist; and the admin cancel path attempts no notification for one (it reports `notified: false`). `messaging` would read a patient account id as a messenger user id. The guards rest on a booking being bound to the session it was confirmed in: `PatientRef.sessionId` carries that session to `BookingRepo.insert`, because a `platform_user_id` string alone can belong to a messenger user and to a patient account in one clinic.
 - A coroutine launched from `CoreApp.main` (on `Dispatchers.IO`) runs `ReminderScheduler.pollOnce()` every 60s.
 - Each poll atomically claims a batch: `UPDATE reminders SET status='sent' WHERE id IN (SELECT id FROM reminders WHERE status='pending' AND due_at < NOW() + INTERVAL '60s' FOR UPDATE SKIP LOCKED LIMIT 50) RETURNING …`. The claim-and-mark in one statement gives exactly-once delivery across concurrent pollers.
 - For each claimed row: build a **semantic** `ReminderDue { platform_user_id, language, kind, doctor_name, slot_at, clinic_zone }` payload (from `reminders.payload`, which stores those concrete fields — **no `catalog_key`**, FR-VWRNDR) and POST it to the **messaging** module's `POST /bot-internal/outgoing`. `messaging` maps the typed `kind` (`pre_visit_24h` / `same_day` / `post_visit_feedback`) to its **own** catalog key, formats `slot_at` in `clinic_zone`, and sends via `MessagingPort.sendText`; **core neither renders nor formats**. A body lacking a recognized `kind` (e.g. a legacy `catalog_key` payload) is rejected 422. A dispatch failure flips the row back to `failed` for the next poll. Auth: shared secret `BOT_INTERNAL_SHARED_SECRET` in the `X-Internal-Secret` header (distinct from the ingress secret).

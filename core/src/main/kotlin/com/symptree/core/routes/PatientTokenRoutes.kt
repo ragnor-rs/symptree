@@ -40,7 +40,8 @@ private data class IntrospectPatientTokenResponse(
 
 private const val CHANNEL_SECRET_HEADER = "X-API-Key"
 
-private val lenientJson = Json { ignoreUnknownKeys = true }
+/** Strict on purpose: a misnamed `account_id` must be refused, not read as a request for a new account. */
+private val strictJson = Json { ignoreUnknownKeys = false }
 
 /**
  * FR-QS8646 (issue #11) — the patient-token surface a channel server (the MCP
@@ -50,7 +51,8 @@ private val lenientJson = Json { ignoreUnknownKeys = true }
  *  - `POST /api/v1/clinics/{slug}/patient-tokens` — issue a token in that clinic.
  *    No body (or `{}`) creates a new patient account; `{"account_id": "…"}` issues
  *    another token for an existing account of the same clinic (an account of
- *    another clinic → 404 `account_not_found`, as an unknown one).
+ *    another clinic → 404 `account_not_found`, as an unknown one). Any other key
+ *    in the body → 400 `invalid_body`.
  *    → 201 `{account_id, token}`. The token is shown here and never again.
  *  - `POST /api/v1/patient-tokens/introspect` `{token}` → 200 `{active: true,
  *    clinic_slug, account_id}` for a live token, `{active: false}` for an unknown
@@ -75,7 +77,7 @@ fun Route.patientTokenRoutes(
         val request = if (raw.isBlank()) {
             IssuePatientTokenRequest()
         } else {
-            runCatching { lenientJson.decodeFromString(IssuePatientTokenRequest.serializer(), raw) }
+            runCatching { strictJson.decodeFromString(IssuePatientTokenRequest.serializer(), raw) }
                 .getOrNull()
         }
         if (request == null) {

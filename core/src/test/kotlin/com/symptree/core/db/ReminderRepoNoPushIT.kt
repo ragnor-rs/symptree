@@ -61,4 +61,23 @@ class ReminderRepoNoPushIT {
         assertEquals(1, remindersFor(messenger))
         assertEquals(0, remindersFor(account))
     }
+
+    @Test
+    fun `a reminder row of a patient-account session is never claimed for dispatch`() {
+        val messenger = sessionRepo.insertActive(clinicId, "TELEGRAM", "7", "ru")
+        val account = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", "7", "ru")
+        // Written through the overload that takes the user id as given, so the row exists.
+        val due = slotAt.minusSeconds(86_400)
+        val forMessenger = reminderRepo.insert(
+            clinicId, messenger, ReminderKind.PRE_VISIT_24H, due, "Доктор Иванова", slotAt, "UTC", "7", "ru",
+        )
+        val forAccount = reminderRepo.insert(
+            clinicId, account, ReminderKind.PRE_VISIT_24H, due, "Доктор Иванова", slotAt, "UTC", "7", "ru",
+        )
+
+        val claimed = reminderRepo.claimDueBatch(slotAt, limit = 50).map { it.id }
+
+        assertEquals(listOf(forMessenger), claimed)
+        assertEquals("pending", reminderRepo.statusOf(forAccount), "the account's row must stay unclaimed")
+    }
 }

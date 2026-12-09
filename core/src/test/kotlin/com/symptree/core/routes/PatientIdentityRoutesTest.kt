@@ -232,6 +232,23 @@ class PatientIdentityRoutesTest {
     }
 
     @Test
+    fun `a misnamed account key is refused, not read as a request for a new account`() = testApplication {
+        installApp()
+        val clinic = Fixtures.fixtureClinic(clinicRepo, slug = "pa-strict").clinic
+        val patient = issued(clinic.slug)
+
+        val resp = issue(clinic.slug, """{"accountId":"${patient.accountId}"}""")
+
+        assertEquals(HttpStatusCode.BadRequest, resp.status, "got ${resp.bodyAsText()}")
+        val accounts = PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT COUNT(*) FROM patient_accounts").use { ps ->
+                ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+            }
+        }
+        assertEquals(1, accounts, "a refused request must not create an account")
+    }
+
+    @Test
     fun `the token itself is never stored`() = testApplication {
         installApp()
         val clinic = Fixtures.fixtureClinic(clinicRepo, slug = "pa-hash").clinic

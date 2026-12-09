@@ -565,6 +565,7 @@ class SessionService(
         val pending = pendingRepo.find(session.clinicId, session.id) ?: return StepResult.BookingContactClinic
         val patient = PatientRef(
             externalId = session.platformUserId, displayName = null, phone = null, languageCode = session.language,
+            sessionId = session.id,
         )
         val outcome = factory(session.clinicId)
             .confirm(session.clinicId, session.id, pending.toSlot(), patient, pending.specialistCode)

@@ -105,6 +105,10 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * other and, once this transaction commits, is no longer `pending`. That
      * gives exactly-once dispatch across concurrent scheduler instances. Dispatch
      * failures are reconciled by [markFailed] (`sent` -> `failed`).
+     *
+     * AC-QS8646.14 — a reminder of a session on a platform with no push is never
+     * claimed, however the row came to exist: the dispatcher sends a bare
+     * `platform_user_id`, and `messaging` would read an account id as a chat id.
      */
     fun claimDueBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedReminder> {
         val sql = """
@@ -112,6 +116,7 @@ class ReminderRepo(private val database: PostgresDatabase) {
             WHERE id IN (
                 SELECT id FROM reminders
                 WHERE status = 'pending' AND due_at < ?
+                  AND session_id NOT IN (SELECT id FROM sessions WHERE platform = ANY (?))
                 ORDER BY due_at ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT ?
@@ -121,7 +126,8 @@ class ReminderRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(sql).use { ps ->
                 ps.setTimestamp(1, Timestamp.from(nowPlusWindow))
-                ps.setInt(2, limit)
+                ps.setArray(2, conn.createArrayOf("text", NO_PUSH_PLATFORMS))
+                ps.setInt(3, limit)
                 ps.executeQuery().use { rs ->
                     val out = mutableListOf<ClaimedReminder>()
                     while (rs.next()) {
@@ -224,6 +230,9 @@ class ReminderRepo(private val database: PostgresDatabase) {
     }
 
     companion object {
+        private val NO_PUSH_PLATFORMS: Array<String> =
+            Platform.entries.filter { !it.push }.map { it.name }.toTypedArray()
+
         /** Adapts a [ReminderRepo] into a [ReminderSink] bound to one clinic. */
         fun sink(repo: ReminderRepo, clinicId: Long): ReminderSink =
             object : ReminderSink {
