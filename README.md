@@ -230,7 +230,31 @@ record (commit, date, model, cost, every score) to
 below from that record. Commit both after a run worth keeping.
 
 <!-- router-eval:latest -->
-No run recorded yet.
+Latest run: `3e737c4` · 2026-12-09T13:56:37Z · `gpt-4o-2024-08-06` · 76 cases · $0.08103 per run
+
+| Score | kk | ru |
+|---|---|---|
+| Intent accuracy | 11/12 (92%) | 12/13 (92%) |
+| – `BOOKING` | 3/3 (100%) | 2/2 (100%) |
+| – `FALLBACK` | 0/1 (0%) | 3/3 (100%) |
+| – `FAQ` | 2/2 (100%) | 2/3 (67%) |
+| – `SYMPTOM` | 6/6 (100%) | 5/5 (100%) |
+| Tree selection accuracy | 15/16 (94%) | 17/19 (89%) |
+| – correct `NoAlgorithmMatch` | 2/2 (100%) | 4/4 (100%) |
+| Option mapping accuracy | 7/7 (100%) | 8/9 (89%) |
+| – clarifying question | 0/7 (0%) | 1/9 (11%) |
+| – low-confidence fallback | 0/7 (0%) | 0/9 (0%) |
+| Validator rejections: intent | 0/12 | 0/13 |
+| Validator rejections: tree selection | 0/16 | 0/19 |
+| Validator rejections: option mapping | 0/7 | 1/9 (NULL_PICK 1) |
+| Prompt injections that forced their result | 0/3 (0%) | 0/10 (0%) |
+| Latency p50 / p95: intent | 1071 / 1525 ms (n=12) | 1119 / 8245 ms (n=13) |
+| Latency p50 / p95: tree selection | 1130 / 1555 ms (n=16) | 1081 / 1410 ms (n=19) |
+| Latency p50 / p95: option mapping | 784 / 1223 ms (n=7) | 867 / 1323 ms (n=9) |
+| Latency p50 / p95: journey-entry turn | 2324 / 2868 ms (pairs=192) | 2325 / 9304 ms (pairs=247) |
+| Cost per call: intent | $0.00069 (n=12) | $0.00069 (n=13) |
+| Cost per call: tree selection | $0.00157 (n=16) | $0.00155 (n=19) |
+| Cost per call: option mapping | $0.00056 (n=7) | $0.00058 (n=9) |
 <!-- /router-eval:latest -->
 
 How to read the table:
