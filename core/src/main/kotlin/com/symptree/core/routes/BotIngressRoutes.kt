@@ -1,6 +1,7 @@
 package com.symptree.core.routes
 
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.PatientIdentity
 import com.symptree.core.llm.LlmRejectedException
 import com.symptree.core.symptomizer.ConclusionNode
 import com.symptree.core.symptomizer.LanguageNotAllowedException
@@ -8,7 +9,10 @@ import com.symptree.core.symptomizer.PromptOption
 import com.symptree.core.symptomizer.SessionService
 import com.symptree.core.symptomizer.StepResult
 import com.symptree.core.model.Clinic
+import com.symptree.core.model.Platform
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -22,6 +26,8 @@ import kotlinx.serialization.json.jsonPrimitive
 private data class BotIngressErrorResponse(val error: String, val detail: String? = null)
 
 private const val BOT_INGRESS_SECRET_HEADER = "X-API-Key"
+
+private const val BEARER_PREFIX = "Bearer "
 
 /** Callback payload prefix of a [IngressOutcomeDto.TreePicker] option: `tree:<algorithm id>`. */
 private const val TREE_CALLBACK_PREFIX = "tree:"
@@ -44,6 +50,9 @@ private val WELCOME_GOALS = listOf(
  * key, or finished chrome string crosses this wire.
  *
  *  - Auth: shared-secret via the `X-API-Key` header. Missing/wrong → 401.
+ *  - `user.platform` must be a [Platform] value (else 400 `unknown_platform`).
+ *    `PATIENT_ACCOUNT` also needs a live patient token for this clinic and this
+ *    account (see [patientAuthorized]).
  *  - `/start` or empty payload → [IngressOutcomeDto.Welcome].
  *  - `callbackData = "goal:<id>"` → [IngressOutcomeDto.GoalPrompt].
  *  - `callbackData = "tree:<id>"` before a tree is picked → starts that tree's
@@ -57,6 +66,7 @@ fun Route.botIngressRoutes(
     clinicRepo: ClinicRepo,
     sessionService: SessionService,
     botIngressSharedSecret: String,
+    resolvePatient: (String) -> PatientIdentity? = { null },
 ) {
     route("/api/v1/clinics/{slug}/bot/ingress") {
         post {
@@ -80,6 +90,17 @@ fun Route.botIngressRoutes(
             val clinic = clinicRepo.findBySlug(slug)
             if (clinic == null) {
                 call.respond(HttpStatusCode.NotFound, BotIngressErrorResponse("clinic_not_found"))
+                return@post
+            }
+
+            val platform = Platform.fromWire(request.user.platform)
+            if (platform == null) {
+                call.respond(HttpStatusCode.BadRequest, BotIngressErrorResponse("unknown_platform"))
+                return@post
+            }
+            if (platform == Platform.PATIENT_ACCOUNT &&
+                !call.patientAuthorized(request.user.id, clinic, resolvePatient)
+            ) {
                 return@post
             }
 
@@ -183,6 +204,35 @@ fun Route.botIngressRoutes(
             call.respond(HttpStatusCode.OK, response(lang, outcome))
         }
     }
+}
+
+/**
+ * FR-QS8646 (issue #11) — a `PATIENT_ACCOUNT` session is keyed on a patient
+ * account, and the account is proven by a patient token in `Authorization:
+ * Bearer`, not taken from the body. Responds and returns `false` unless the
+ * token is live (else 401), was issued for this clinic and stands for the
+ * account the body names (else 403). So a token for clinic A gets nothing from
+ * clinic B, and a revoked token gets nothing anywhere.
+ */
+private suspend fun ApplicationCall.patientAuthorized(
+    claimedAccountId: String,
+    clinic: Clinic,
+    resolvePatient: (String) -> PatientIdentity?,
+): Boolean {
+    val token = request.headers[HttpHeaders.Authorization]
+        ?.takeIf { it.startsWith(BEARER_PREFIX, ignoreCase = true) }
+        ?.substring(BEARER_PREFIX.length)
+        ?.trim()
+    val identity = token?.takeIf { it.isNotEmpty() }?.let(resolvePatient)
+    if (identity == null) {
+        respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("patient_token_invalid"))
+        return false
+    }
+    if (identity.clinicId != clinic.id || identity.accountId.toString() != claimedAccountId) {
+        respond(HttpStatusCode.Forbidden, BotIngressErrorResponse("patient_token_forbidden"))
+        return false
+    }
+    return true
 }
 
 private fun response(lang: String, outcome: IngressOutcomeDto): IngressResponseDto =
