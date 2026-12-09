@@ -85,6 +85,10 @@ readiness:
 - check: no_open_blockers
   on_fail: stop_quietly
   stop: An issue this one depends on has not landed yet.
+- check: label_absent
+  label: hands-on
+  on_fail: stop_quietly
+  stop: The issue is hands-on — he writes it himself, so no session takes it.
 - check: claim_free
   on_fail: stop_quietly
   stop: Another session has already claimed this issue.
