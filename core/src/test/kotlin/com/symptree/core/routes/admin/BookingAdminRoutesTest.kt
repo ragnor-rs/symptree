@@ -162,6 +162,27 @@ class BookingAdminRoutesTest {
     }
 
     @Test
+    fun `AC-QS8646-14 cancelling a patient-account booking attempts no notification`() = testApplication {
+        // A booking made on the channel with no push: there is no chat to notify.
+        sessionId = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", "42", "ru")
+        val bookingId = seedBooking()
+        val notifier = RecordingCancelNotifier()
+        installAdmin(AdminTestApp.deps(notifier = notifier))
+        val client = jsonClient()
+
+        val resp = client.patch("/api/v1/admin/bookings/$bookingId") {
+            header("Authorization", "Bearer $adminToken")
+            contentType(ContentType.Application.Json)
+            setBody("""{"action":"cancel","reason":"doctor sick"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, resp.status, "cancel must return 200; got ${resp.bodyAsText()}")
+        assertEquals("cancelled", statusOf(bookingId))
+        assertTrue(notifier.sent.isEmpty(), "no notification may be attempted for a patient account")
+        assertTrue(resp.bodyAsText().contains("\"notified\":false"), "got ${resp.bodyAsText()}")
+    }
+
+    @Test
     fun `AC-7 cancel frees the slot so the same slot can be booked again`() = testApplication {
         val bookingId = seedBooking()
         installAdmin(AdminTestApp.deps())

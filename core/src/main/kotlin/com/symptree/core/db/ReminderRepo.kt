@@ -1,6 +1,7 @@
 package com.symptree.core.db
 
 import com.symptree.core.booking.ReminderSink
+import com.symptree.core.model.Platform
 import com.symptree.core.scheduler.ReminderKind
 import com.symptree.core.scheduler.ReminderPayload
 import kotlinx.serialization.json.Json
@@ -104,6 +105,10 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * other and, once this transaction commits, is no longer `pending`. That
      * gives exactly-once dispatch across concurrent scheduler instances. Dispatch
      * failures are reconciled by [markFailed] (`sent` -> `failed`).
+     *
+     * AC-QS8646.14 — a reminder of a session on a platform with no push is never
+     * claimed, however the row came to exist: the dispatcher sends a bare
+     * `platform_user_id`, and `messaging` would read an account id as a chat id.
      */
     fun claimDueBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedReminder> {
         val sql = """
@@ -111,6 +116,7 @@ class ReminderRepo(private val database: PostgresDatabase) {
             WHERE id IN (
                 SELECT id FROM reminders
                 WHERE status = 'pending' AND due_at < ?
+                  AND session_id NOT IN (SELECT id FROM sessions WHERE platform = ANY (?))
                 ORDER BY due_at ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT ?
@@ -120,7 +126,8 @@ class ReminderRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(sql).use { ps ->
                 ps.setTimestamp(1, Timestamp.from(nowPlusWindow))
-                ps.setInt(2, limit)
+                ps.setArray(2, conn.createArrayOf("text", NO_PUSH_PLATFORMS))
+                ps.setInt(3, limit)
                 ps.executeQuery().use { rs ->
                     val out = mutableListOf<ClaimedReminder>()
                     while (rs.next()) {
@@ -173,6 +180,9 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * Insert a reminder whose `platform_user_id`/`language` are resolved from the
      * owning session (the [ReminderSink] adapter path: callers only hold a
      * `sessionId`). Joins `sessions` so the `payload` JSONB is self-contained.
+     *
+     * AC-QS8646.14 — a session on a platform with no push (a patient account)
+     * has no chat to send to, so nothing is inserted for it and `null` comes back.
      */
     @Suppress("LongParameterList")
     internal fun insertFromSession(
@@ -183,17 +193,18 @@ class ReminderRepo(private val database: PostgresDatabase) {
         doctorName: String,
         slotAt: Instant,
         clinicZone: String,
-    ): Long {
+    ): Long? {
         database.getConnection().use { conn ->
-            val (platformUserId, language) = conn.prepareStatement(
-                "SELECT platform_user_id, language FROM sessions WHERE id = ?",
+            val (platform, platformUserId, language) = conn.prepareStatement(
+                "SELECT platform, platform_user_id, language FROM sessions WHERE id = ?",
             ).use { ps ->
                 ps.setLong(1, sessionId)
                 ps.executeQuery().use { rs ->
                     check(rs.next()) { "session $sessionId not found for reminder insert" }
-                    rs.getString("platform_user_id") to rs.getString("language")
+                    Triple(rs.getString("platform"), rs.getString("platform_user_id"), rs.getString("language"))
                 }
             }
+            if (Platform.fromWire(platform)?.push == false) return null
             return insert(
                 conn, clinicId, sessionId, kind, dueAt, doctorName, slotAt, clinicZone, platformUserId, language,
             )
@@ -219,6 +230,9 @@ class ReminderRepo(private val database: PostgresDatabase) {
     }
 
     companion object {
+        private val NO_PUSH_PLATFORMS: Array<String> =
+            Platform.entries.filter { !it.push }.map { it.name }.toTypedArray()
+
         /** Adapts a [ReminderRepo] into a [ReminderSink] bound to one clinic. */
         fun sink(repo: ReminderRepo, clinicId: Long): ReminderSink =
             object : ReminderSink {
