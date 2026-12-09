@@ -2,6 +2,7 @@ package com.symptree.core.eval
 
 import com.symptree.core.config.CoreConfig
 import com.symptree.core.llm.LlmRouterClient
+import com.symptree.core.llm.TokenUsage
 import com.symptree.core.symptomizer.Algorithm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -33,31 +34,48 @@ data class EvalResults(
 )
 
 /**
- * One eval run: every case against the model the environment configures, and
- * a results file under [resultsDir].
+ * What one run left behind.
+ *
+ * @property file    the results file written.
+ * @property record  the line appended to the history.
+ * @property failing every case that did not get its expected result.
+ */
+class EvalRun(val file: Path, val record: EvalRecord, val failing: List<FailingCase>)
+
+/**
+ * One eval run: every case against the model the environment configures, a
+ * results file under [resultsDir], a record appended to [historyFile] and the
+ * latest record shown in [readme].
  *
  * @param env           the process environment; `OPENAI_API_KEY` and
  *                      `OPENAI_MODEL` are read as `CoreConfig` reads them.
- * @param clientFactory builds the router client from the key and the model.
+ * @param clientFactory builds the router client from the key and the model;
+ *                      the client hands every completion's usage to the third
+ *                      argument.
  * @param commit        the commit the run is taken at.
  * @param isKeyRejection whether a failed call is the provider rejecting the key.
+ * @param prices        what a model charges, or null where that is not known.
  */
 class RouterEval(
     private val env: Map<String, String>,
     private val resultsDir: Path,
-    private val clientFactory: (apiKey: String, model: String) -> LlmRouterClient,
+    private val historyFile: Path,
+    private val readme: Path,
+    private val clientFactory: (apiKey: String, model: String, onUsage: (TokenUsage) -> Unit) -> LlmRouterClient,
     private val commit: () -> String,
     private val isKeyRejection: (Exception) -> Boolean,
     private val now: () -> Instant = Instant::now,
+    private val prices: (model: String) -> TokenPrices? = TokenPrices::of,
 ) {
 
     /**
-     * @return the results file written.
      * @throws EvalRefusedException when the environment holds no real model
      *         key, the provider rejects the one it holds, or no case got an
      *         answer from the model.
+     * @throws EvalReportException when the run was recorded and [readme] has
+     *         no block to show it in.
      */
-    suspend fun run(cases: List<EvalCase>, trees: List<Algorithm>): Path {
+    suspend fun run(cases: List<EvalCase>, trees: List<Algorithm>): EvalRun {
         val apiKey = env["OPENAI_API_KEY"].orEmpty()
         if (apiKey.isBlank() || apiKey == PLACEHOLDER_KEY) {
             throw EvalRefusedException(
@@ -70,7 +88,16 @@ class RouterEval(
         val date = now().truncatedTo(ChronoUnit.SECONDS)
 
         val redact = { text: String -> text.replace(apiKey, REDACTED).replace(KEY_SHAPED, REDACTED) }
-        val outcomes = EvalRunner(clientFactory(apiKey, model), trees, isKeyRejection, redact).run(cases)
+        // A case is one call, so the usage reported since the last case is that case's.
+        var usage: TokenUsage? = null
+        val client = clientFactory(apiKey, model) { reported ->
+            usage = TokenUsage(
+                promptTokens = (usage?.promptTokens ?: 0) + reported.promptTokens,
+                completionTokens = (usage?.completionTokens ?: 0) + reported.completionTokens,
+            )
+        }
+        val takeUsage = { usage.also { usage = null } }
+        val outcomes = EvalRunner(client, trees, isKeyRejection, redact, takeUsage).run(cases)
         if (outcomes.isNotEmpty() && outcomes.all { it.error != null }) {
             throw EvalRefusedException(
                 "No case got an answer from $model, so there is nothing to record and no results file " +
@@ -82,7 +109,17 @@ class RouterEval(
         Files.createDirectories(resultsDir)
         val file = resultsDir.resolve("router-eval-${FILE_STAMP.format(date)}-${sha.take(SHORT_SHA)}.json")
         Files.writeString(file, JSON.encodeToString(results) + "\n")
-        return file
+
+        val record = EvalRecord(
+            commit = sha,
+            date = date.toString(),
+            model = model,
+            cases = outcomes.size,
+            scores = Scorer.score(outcomes, prices(model)),
+        )
+        EvalHistory.append(historyFile, record)
+        EvalReport.showInReadme(readme, record)
+        return EvalRun(file, record, Scorer.failing(outcomes))
     }
 
     companion object {

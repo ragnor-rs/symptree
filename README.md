@@ -200,7 +200,7 @@ daemon. Verify properly with:
 ./gradlew clean detekt test --rerun-tasks --no-build-cache
 ```
 
-Current suite: 454 tests (core 368, messaging 51, admin-panel 35).
+Current suite: 455 tests (core 369, messaging 51, admin-panel 35).
 
 ### LLM router eval
 
@@ -222,6 +222,33 @@ anything shaped like one, taken out. With no key, the `.env.example`
 placeholder, or a key the provider rejects, the command refuses to run and
 writes nothing; it also writes nothing and fails when no case gets an answer
 from the model.
+
+Each run prints its scores per language, every one with its denominator, and
+lists every failing case by name with what it got instead. It also appends one
+record (commit, date, model, cost, every score) to
+`core/router-eval-history.jsonl`, which is tracked, and rewrites the table
+below from that record. Commit both after a run worth keeping.
+
+<!-- router-eval:latest -->
+No run recorded yet.
+<!-- /router-eval:latest -->
+
+How to read the table:
+
+- **Accuracy** counts a case as correct when the validated result is the
+  expected one; a rejected result and a failed call are not correct. For tree
+  selection, the model's own "none" is a correct `NoAlgorithmMatch` where no
+  tree is expected, and a pick the validator dropped is a rejection.
+- **Validator rejections** are by reason: `OUT_OF_SET`, `LOW_CONFIDENCE` or
+  `NULL_PICK` for intent and option mapping; `OUT_OF_SET` or `BELOW_FLOOR`
+  (confidence under 0.75) for a tree pick.
+- **Latency** is p50 / p95 per call. The journey-entry turn is `classifyIntent`
+  then `selectAlgorithm`: every intent latency of a language added to every
+  tree latency of it. NFR-1 budgets a whole reply at 3 s median and 10 s p95,
+  so a row over either is marked `over NFR-1`.
+- **Cost** is priced from the tokens each call reported, at the list prices in
+  `TokenPrices` (`core/src/eval/.../EvalScores.kt`). A model that table does
+  not carry is shown as `unpriced`, with its token counts kept in the history.
 
 The eval code lives in `core`'s `eval` source set, which `./gradlew detekt test`
 neither compiles nor runs and which no fat jar carries. The harness's own tests
