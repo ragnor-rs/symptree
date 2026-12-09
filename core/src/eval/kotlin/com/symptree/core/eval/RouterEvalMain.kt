@@ -30,9 +30,6 @@ fun main(args: Array<String>) {
     } catch (e: EvalRefusedException) {
         System.err.println(e.message)
         exitProcess(1)
-    } catch (e: EvalReportException) {
-        System.err.println(e.message)
-        exitProcess(1)
     }
     println(EvalReport.table(run.record))
     println()
@@ -40,6 +37,10 @@ fun main(args: Array<String>) {
     println()
     println("Router eval results: ${run.file}")
     println("Record appended to: $historyFile")
+    if (run.readmeError != null) {
+        System.err.println(run.readmeError)
+        exitProcess(1)
+    }
     // The OpenAI SDK's OkHttp threads are non-daemon and would hold the JVM open.
     exitProcess(0)
 }

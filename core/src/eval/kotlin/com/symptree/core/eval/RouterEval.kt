@@ -39,8 +39,9 @@ data class EvalResults(
  * @property file    the results file written.
  * @property record  the line appended to the history.
  * @property failing every case that did not get its expected result.
+ * @property readmeError why the README does not show [record], or null where it does.
  */
-class EvalRun(val file: Path, val record: EvalRecord, val failing: List<FailingCase>)
+class EvalRun(val file: Path, val record: EvalRecord, val failing: List<FailingCase>, val readmeError: String?)
 
 /**
  * One eval run: every case against the model the environment configures, a
@@ -72,8 +73,6 @@ class RouterEval(
      * @throws EvalRefusedException when the environment holds no real model
      *         key, the provider rejects the one it holds, or no case got an
      *         answer from the model.
-     * @throws EvalReportException when the run was recorded and [readme] has
-     *         no block to show it in.
      */
     suspend fun run(cases: List<EvalCase>, trees: List<Algorithm>): EvalRun {
         val apiKey = env["OPENAI_API_KEY"].orEmpty()
@@ -118,8 +117,14 @@ class RouterEval(
             scores = Scorer.score(outcomes, prices(model)),
         )
         EvalHistory.append(historyFile, record)
-        EvalReport.showInReadme(readme, record)
-        return EvalRun(file, record, Scorer.failing(outcomes))
+        // A README with no block does not cost the run its report: the scores are still returned.
+        val readmeError = try {
+            EvalReport.showInReadme(readme, record)
+            null
+        } catch (e: EvalReportException) {
+            e.message
+        }
+        return EvalRun(file, record, Scorer.failing(outcomes), readmeError)
     }
 
     companion object {

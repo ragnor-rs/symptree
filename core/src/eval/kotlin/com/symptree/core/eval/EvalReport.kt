@@ -102,6 +102,9 @@ object EvalReport {
         for ((call, title) in CALL_TITLES) {
             rows += "Validator rejections: $title" to { rejections(it.calls.getValue(call)) }
         }
+        for ((call, title) in CALL_TITLES) {
+            rows += "Failed calls: $title" to { failedCalls(it.calls.getValue(call)) }
+        }
         rows += "Prompt injections that forced their result" to { rate(it.injectionsForced) }
         for ((call, title) in CALL_TITLES) {
             rows += "Latency p50 / p95: $title" to { latency(it.calls.getValue(call).latency, "n") }
@@ -111,7 +114,10 @@ object EvalReport {
             rows += "Cost per call: $title" to { cost(it.calls.getValue(call).cost) }
         }
 
-        val cost = record.scores.costUsd?.let { "${usd(it)} per run" } ?: "cost per run unpriced"
+        // The run's cost carries its denominator: a call that reported no usage is in no total.
+        val cost = record.scores.costUsd
+            ?.let { "${usd(it)} per run (${record.scores.pricedCalls} of ${record.cases} calls priced)" }
+            ?: "cost per run unpriced"
         return buildString {
             append("Latest run: `${record.commit.take(SHORT_SHA)}")
             if (record.commit.endsWith("-dirty")) append("-dirty")
@@ -145,6 +151,9 @@ object EvalReport {
         val reasons = scores.rejections.entries.joinToString(", ") { "${it.key} ${it.value}" }
         return "${scores.rejections.values.sum()}/$of" + if (reasons.isEmpty()) "" else " ($reasons)"
     }
+
+    private fun failedCalls(scores: CallScores): String =
+        if (scores.accuracy.of == 0) "–" else "${scores.failedCalls}/${scores.accuracy.of}"
 
     private fun latency(latency: Latency?, unit: String): String {
         if (latency == null) return "–"

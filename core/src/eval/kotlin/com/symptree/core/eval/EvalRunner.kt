@@ -79,9 +79,9 @@ class EvalRunner(
 
     private suspend fun runCase(case: EvalCase): CaseOutcome {
         val call = when (case) {
-            is IntentCase -> "intent"
-            is TreeCase -> "tree"
-            is OptionCase -> "option"
+            is IntentCase -> Scorer.INTENT
+            is TreeCase -> Scorer.TREE
+            is OptionCase -> Scorer.OPTION
         }
         val started = nanoTime()
         val result = try {

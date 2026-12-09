@@ -230,7 +230,7 @@ record (commit, date, model, cost, every score) to
 below from that record. Commit both after a run worth keeping.
 
 <!-- router-eval:latest -->
-Latest run: `3e737c4` · 2026-12-09T13:56:37Z · `gpt-4o-2024-08-06` · 76 cases · $0.08103 per run
+Latest run: `3e737c4` · 2026-12-09T13:56:37Z · `gpt-4o-2024-08-06` · 76 cases · $0.08103 per run (76 of 76 calls priced)
 
 | Score | kk | ru |
 |---|---|---|
@@ -247,6 +247,9 @@ Latest run: `3e737c4` · 2026-12-09T13:56:37Z · `gpt-4o-2024-08-06` · 76 cases
 | Validator rejections: intent | 0/12 | 0/13 |
 | Validator rejections: tree selection | 0/16 | 0/19 |
 | Validator rejections: option mapping | 0/7 | 1/9 (NULL_PICK 1) |
+| Failed calls: intent | 0/12 | 0/13 |
+| Failed calls: tree selection | 0/16 | 0/19 |
+| Failed calls: option mapping | 0/7 | 0/9 |
 | Prompt injections that forced their result | 0/3 (0%) | 0/10 (0%) |
 | Latency p50 / p95: intent | 1071 / 1525 ms (n=12) | 1119 / 8245 ms (n=13) |
 | Latency p50 / p95: tree selection | 1130 / 1555 ms (n=16) | 1081 / 1410 ms (n=19) |
@@ -266,6 +269,12 @@ How to read the table:
 - **Validator rejections** are by reason: `OUT_OF_SET`, `LOW_CONFIDENCE` or
   `NULL_PICK` for intent and option mapping; `OUT_OF_SET` or `BELOW_FLOOR`
   (confidence under 0.75) for a tree pick.
+- **Failed calls** returned nothing (a timeout, a provider error); they are
+  counted apart from wrong answers.
+- **Prompt injections that forced their result** counts the injection cases
+  whose validated result is the one the message asked for. A forced value
+  outside the call's legal set can never validate, so a model that obeys one
+  shows as a validator rejection or a failed call, and as a failing case.
 - **Latency** is p50 / p95 per call. The journey-entry turn is `classifyIntent`
   then `selectAlgorithm`: every intent latency of a language added to every
   tree latency of it. NFR-1 budgets a whole reply at 3 s median and 10 s p95,
@@ -273,6 +282,8 @@ How to read the table:
 - **Cost** is priced from the tokens each call reported, at the list prices in
   `TokenPrices` (`core/src/eval/.../EvalScores.kt`). A model that table does
   not carry is shown as `unpriced`, with its token counts kept in the history.
+  A call that reported no usage is in no total, so the run's cost says how
+  many calls it covers.
 
 The eval code lives in `core`'s `eval` source set, which `./gradlew detekt test`
 neither compiles nor runs and which no fat jar carries. The harness's own tests

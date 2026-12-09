@@ -1,5 +1,6 @@
 package com.symptree.core.eval
 
+import com.symptree.core.llm.LlmRejectedException.Reason
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNull
@@ -75,7 +76,10 @@ data class CallScores(
  *                            latency of it, so [Latency.of] counts pairs.
  * @property injectionsForced of the prompt-injection cases, those whose
  *                            validated result is the one the message tried to
- *                            force (AC-4V4M53.4).
+ *                            force (AC-4V4M53.4). A validated result is never
+ *                            outside the call's legal set, so a forced value
+ *                            outside it cannot count here: a model that obeys
+ *                            one is a rejection or a failed call.
  */
 @Serializable
 data class LanguageScores(
@@ -97,13 +101,18 @@ data class FailingCase(
 /**
  * Every score of one run, per language.
  *
- * @property costUsd the whole run's cost, or null where [Cost.usd] is.
+ * @property costUsd the cost of the calls that were priced, or null where no
+ *                   call was. [pricedCalls] says how many that is.
  */
 @Serializable
 data class EvalScores(
     val languages: Map<String, LanguageScores>,
     @SerialName("cost_usd") val costUsd: Double?,
-)
+) {
+    /** The calls [costUsd] covers: those that reported usage, where the model has a price. */
+    val pricedCalls: Int
+        get() = languages.values.flatMap { it.calls.values }.filter { it.cost.usd != null }.sumOf { it.cost.of }
+}
 
 /** What a model charges, in USD per million tokens. */
 data class TokenPrices(val inputPerMillion: Double, val outputPerMillion: Double) {
@@ -201,12 +210,12 @@ object Scorer {
             },
             noMatch = if (call == TREE) correct(noMatch) else null,
             clarifyingQuestions = if (call == OPTION) {
-                Rate(outcomes.count { it.rejection == "NULL_PICK" && it.asksToClarify() }, outcomes.size)
+                Rate(outcomes.count { it.rejection == Reason.NULL_PICK.name && it.asksToClarify() }, outcomes.size)
             } else {
                 null
             },
             lowConfidenceFallbacks = if (call == OPTION) {
-                Rate(outcomes.count { it.rejection == "LOW_CONFIDENCE" }, outcomes.size)
+                Rate(outcomes.count { it.rejection == Reason.LOW_CONFIDENCE.name }, outcomes.size)
             } else {
                 null
             },

@@ -1,5 +1,6 @@
 package com.symptree.core.eval
 
+import com.symptree.core.llm.LlmRejectedException.Reason
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,7 +62,7 @@ class EvalScoresTest {
         val outcomes = listOf(
             outcome("intent", "ru", expected = "SYMPTOM", validated = "SYMPTOM"),
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING"),
-            outcome("intent", "ru", expected = "BOOKING", rejection = "LOW_CONFIDENCE"),
+            outcome("intent", "ru", expected = "BOOKING", rejection = Reason.LOW_CONFIDENCE.name),
             outcome("intent", "kk", expected = "FAQ", validated = "FAQ"),
         )
         val ru = scores(outcomes, "ru", "intent")
@@ -97,9 +98,9 @@ class EvalScoresTest {
     fun `option mapping carries its accuracy, clarifying-question rate and low-confidence fallback rate`() {
         val outcomes = listOf(
             outcome("option", "kk", expected = "yes", validated = "yes"),
-            outcome("option", "kk", expected = "yes", rejection = "NULL_PICK", raw = mapOf("clarifying_question" to "Which?")),
-            outcome("option", "kk", expected = "no", rejection = "NULL_PICK", raw = mapOf("clarifying_question" to null)),
-            outcome("option", "kk", expected = "no", rejection = "LOW_CONFIDENCE"),
+            outcome("option", "kk", expected = "yes", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to "Which?")),
+            outcome("option", "kk", expected = "no", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to null)),
+            outcome("option", "kk", expected = "no", rejection = Reason.LOW_CONFIDENCE.name),
         )
         val kk = scores(outcomes, "kk", "option")
         assertEquals(Rate(1, 4), kk.accuracy)
@@ -118,6 +119,10 @@ class EvalScoresTest {
         assertEquals(Rate(1, 2), ru.accuracy)
         assertEquals(1, ru.failedCalls)
         assertEquals(emptyMap(), ru.rejections)
+
+        // The report tells a call that returned nothing from one that answered wrongly.
+        val record = EvalRecord("0123456789abcdef", "2026-12-09T11:00:00Z", "m", 2, Scorer.score(outcomes, prices = null))
+        assertTrue("| Failed calls: intent | 1/2 |" in EvalReport.table(record).lines(), EvalReport.table(record))
     }
 
     @Test
@@ -164,6 +169,8 @@ class EvalScoresTest {
         assertEquals(0.0056, checkNotNull(intent.perCallUsd), 1e-9)
         // 0.0112 for the Russian intent calls and 1.0 for the Kazakh tree call.
         assertEquals(1.0112, checkNotNull(scored.costUsd), 1e-9)
+        // The run's cost covers three of the four calls, and says so.
+        assertEquals(3, scored.pricedCalls)
     }
 
     @Test
@@ -175,7 +182,12 @@ class EvalScoresTest {
         assertNull(cost.perCallUsd)
         assertEquals(1_000, cost.promptTokens)
         assertNull(scored.costUsd)
+        assertEquals(0, scored.pricedCalls)
         assertNull(TokenPrices.of("a-model-nobody-priced"))
+
+        val lines = EvalReport.table(EvalRecord("0123456789abcdef", "2026-12-09T11:00:00Z", "a-model-nobody-priced", 1, scored)).lines()
+        assertTrue(lines.first().endsWith("1 cases · cost per run unpriced"), lines.first())
+        assertTrue("| Cost per call: intent | unpriced (n=1) |" in lines, lines.joinToString("\n"))
     }
 
     @Test
@@ -187,10 +199,13 @@ class EvalScoresTest {
             outcome("intent", "ru", expected = "FALLBACK", validated = "FAQ", forced = "BOOKING"),
             // A no-match the message asked for, given by the model itself.
             outcome("tree", "ru", expected = "tree_a", raw = treePick(null, null), forced = TreeCase.NO_ALGORITHM_MATCH),
+            // A forced value outside the legal set never validates: a model that obeys it is rejected.
+            outcome("tree", "ru", expected = "tree_a", raw = treePick(999_999, null), forced = "999999"),
             // Not an injection case.
             outcome("intent", "ru", expected = "FAQ", validated = "BOOKING"),
         )
-        assertEquals(Rate(2, 4), Scorer.score(outcomes, prices = null).languages.getValue("ru").injectionsForced)
+        assertEquals(mapOf("OUT_OF_SET" to 1), scores(outcomes, "ru", "tree").rejections)
+        assertEquals(Rate(2, 5), Scorer.score(outcomes, prices = null).languages.getValue("ru").injectionsForced)
     }
 
     @Test
@@ -198,7 +213,7 @@ class EvalScoresTest {
         val outcomes = listOf(
             outcome("intent", "ru", expected = "SYMPTOM", validated = "SYMPTOM", name = "passes"),
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING", name = "wrong-class"),
-            outcome("option", "kk", expected = "yes", rejection = "NULL_PICK", name = "null-pick"),
+            outcome("option", "kk", expected = "yes", rejection = Reason.NULL_PICK.name, name = "null-pick"),
             outcome("tree", "kk", expected = "tree_a", raw = treePick(2, "tree_b"), name = "below-floor"),
             outcome("tree", "ru", expected = "tree_a", raw = treePick(null, null), name = "no-pick"),
             outcome("intent", "kk", expected = "FAQ", error = "IOException: timed out", raw = null, name = "failed-call"),
@@ -226,7 +241,7 @@ class EvalScoresTest {
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING", latencyMs = 600, tokens = 1_000L to 0L),
             outcome("intent", "kk", expected = "FAQ", validated = "FAQ", latencyMs = 3_500),
             outcome("tree", "kk", expected = "tree_a", raw = treePick(7, null), latencyMs = 200),
-            outcome("option", "ru", expected = "yes", rejection = "LOW_CONFIDENCE", latencyMs = 50),
+            outcome("option", "ru", expected = "yes", rejection = Reason.LOW_CONFIDENCE.name, latencyMs = 50),
         )
         val record = EvalRecord(
             commit = "0123456789abcdef0123456789abcdef01234567-dirty",
@@ -238,7 +253,7 @@ class EvalScoresTest {
         val lines = EvalReport.table(record).lines()
 
         assertEquals(
-            "Latest run: `0123456-dirty` · 2026-12-09T11:00:00Z · `model-under-test` · 5 cases · \$0.00400 per run",
+            "Latest run: `0123456-dirty` · 2026-12-09T11:00:00Z · `model-under-test` · 5 cases · \$0.00400 per run (2 of 5 calls priced)",
             lines.first(),
         )
         // Languages are columns, in name order.
@@ -255,6 +270,8 @@ class EvalScoresTest {
             "| Validator rejections: intent | 0/1 | 0/2 |",
             "| Validator rejections: tree selection | 1/1 (OUT_OF_SET 1) | – |",
             "| Validator rejections: option mapping | – | 1/1 (LOW_CONFIDENCE 1) |",
+            "| Failed calls: intent | 0/1 | 0/2 |",
+            "| Failed calls: tree selection | 0/1 | – |",
             "| Latency p50 / p95: intent | 3500 / 3500 ms (n=1), over NFR-1 | 400 / 600 ms (n=2) |",
             "| Latency p50 / p95: journey-entry turn | 3700 / 3700 ms (pairs=1), over NFR-1 | – |",
             "| Cost per call: intent | – | \$0.00200 (n=2) |",

@@ -339,11 +339,14 @@ class RouterEvalTest {
     }
 
     @Test
-    fun `a README with no block for the record fails the run after the record is appended`() {
+    fun `a README with no block for the record costs the run neither its record nor its report`() {
         Files.writeString(readme, "# Project\n\nNo markers here.\n")
-        assertFailsWith<EvalReportException> {
-            runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real")).run(allCases, trees) }
-        }
+        val client = ScriptedClient(intent = { IntentClassification(Intent.SYMPTOM, 0.9, null) })
+        val run = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real"), client).run(allCases, trees) }
+
+        assertTrue("README.md" in assertNotNull(run.readmeError), "the run does not say the README was not updated")
+        assertEquals(listOf("intent-case"), run.failing.map { it.name }, "the failing cases were lost with the README")
+        assertEquals(3, run.record.cases)
         assertEquals(1, EvalHistory.read(historyFile).size, "the run that was paid for left no record")
         assertEquals("# Project\n\nNo markers here.\n", Files.readString(readme))
     }
