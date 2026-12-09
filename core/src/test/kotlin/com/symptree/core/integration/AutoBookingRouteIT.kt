@@ -1,12 +1,14 @@
 package com.symptree.core.integration
 
 import com.symptree.core.Fixtures
+import com.symptree.core.auth.PatientTokenService
 import com.symptree.core.booking.BookingService
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.DoctorRepo
+import com.symptree.core.db.PatientAccountRepo
 import com.symptree.core.db.PendingBookingRepo
 import com.symptree.core.db.ReminderRepo
 import com.symptree.core.db.SessionRepo
@@ -61,6 +63,7 @@ class AutoBookingRouteIT {
     private lateinit var bookingRepo: BookingRepo
     private lateinit var reminderRepo: ReminderRepo
     private lateinit var pendingRepo: PendingBookingRepo
+    private lateinit var patientTokens: PatientTokenService
     private var clinicId: Long = 0L
 
     // Monday 06:00Z so the Tuesday 10:00Z slot is >24h out (pre_visit_24h, not same_day).
@@ -79,6 +82,7 @@ class AutoBookingRouteIT {
         bookingRepo = BookingRepo(db)
         reminderRepo = ReminderRepo(db)
         pendingRepo = PendingBookingRepo(db)
+        patientTokens = PatientTokenService(PatientAccountRepo(db))
         clinicId = Fixtures.fixtureClinic(clinicRepo, slug = "abr", defaultLanguage = "ru").clinic.id
         val algoId = algorithmRepo.insert(bookAlgorithm(), ingestedBy = "test")
         clinicRepo.setAlgorithmEnabled(clinicId, algoId, enabled = true)
@@ -147,13 +151,22 @@ class AutoBookingRouteIT {
         application {
             configureSerialization()
             configureStatusPages()
-            routing { botIngressRoutes(clinicRepo, service, secret) }
+            routing { botIngressRoutes(clinicRepo, service, secret, patientTokens::resolve) }
         }
     }
 
-    private suspend fun ApplicationTestBuilder.send(userId: String, text: String? = null, cb: String? = null): String {
+    private suspend fun ApplicationTestBuilder.send(userId: String, text: String? = null, cb: String? = null): String =
+        sendAs("TELEGRAM", userId, patientToken = null, text = text, cb = cb)
+
+    private suspend fun ApplicationTestBuilder.sendAs(
+        platform: String,
+        userId: String,
+        patientToken: String?,
+        text: String? = null,
+        cb: String? = null,
+    ): String {
         val body = buildString {
-            append("""{"user":{"platform":"TELEGRAM","id":"""")
+            append("""{"user":{"platform":"""").append(platform).append("""","id":"""")
             append(userId).append("""","languageCode":"ru"}""")
             if (text != null) append(""","text":"""").append(text).append('"')
             if (cb != null) append(""","callbackData":"""").append(cb).append('"')
@@ -162,6 +175,7 @@ class AutoBookingRouteIT {
         val resp = client.post("/api/v1/clinics/abr/bot/ingress") {
             contentType(ContentType.Application.Json)
             header("X-API-Key", secret)
+            if (patientToken != null) header("Authorization", "Bearer $patientToken")
             setBody(body)
         }
         assertEquals(HttpStatusCode.OK, resp.status)
@@ -230,6 +244,43 @@ class AutoBookingRouteIT {
         assertNull(pendingRepo.find(clinicId, sessionId), "pending cleared after contact-clinic")
         assertEquals(0, countBookings(), "no booking is created on the decline path")
         assertNull(sessionRepo.findActiveSession(clinicId, "TELEGRAM", "tg-dk"), "session concluded after 3 declines")
+    }
+
+    // AC-QS8646.14 — a booking belongs to the session it was confirmed in. A
+    // messenger user whose id is the same string as the patient account's id, in
+    // the same clinic, must not receive the booking, its reminders, or anything else.
+    @Test
+    fun `a patient-account booking binds to its own session and schedules no reminder`() = testApplication {
+        seedDoctor("doc-a", "Доктор Иванова")
+        installApp()
+        val patient = patientTokens.issue(clinicId)!!
+        val accountId = patient.accountId.toString()
+
+        sendAs("PATIENT_ACCOUNT", accountId, patient.token, text = "запишите меня")
+        val proposal = sendAs("PATIENT_ACCOUNT", accountId, patient.token, text = "да")
+        assertTrue(proposal.contains("ConfirmSlot"), "the patient account must be offered a slot; got $proposal")
+        // The messenger user with the colliding id opens a session AFTER the patient's
+        // last turn, so it is the most recently touched active session for that id string.
+        send(accountId, text = "/start")
+        val messengerSession = sessionRepo.findActiveSession(clinicId, "TELEGRAM", accountId)!!.id
+        val accountSession = sessionRepo.findActiveSession(clinicId, "PATIENT_ACCOUNT", accountId)!!.id
+
+        val confirmed = sendAs("PATIENT_ACCOUNT", accountId, patient.token, cb = "booking:confirm")
+
+        assertTrue(confirmed.contains("BookingConfirmed"), "got $confirmed")
+        val boundTo = PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT session_id FROM bookings").use { ps ->
+                ps.executeQuery().use { rs -> val o = mutableListOf<Long>(); while (rs.next()) o += rs.getLong(1); o }
+            }
+        }
+        assertEquals(listOf(accountSession), boundTo, "the booking must belong to the patient account's session")
+        assertTrue(messengerSession !in boundTo)
+        val reminders = PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT COUNT(*) FROM reminders").use { ps ->
+                ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+            }
+        }
+        assertEquals(0, reminders, "no reminder may be scheduled for a patient-account booking, for anyone")
     }
 
     private fun countBookings(): Int =

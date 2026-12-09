@@ -1,5 +1,6 @@
 package com.symptree.core
 
+import com.symptree.core.auth.PatientTokenService
 import com.symptree.core.auth.TokenService
 import com.symptree.core.booking.BookingService
 import com.symptree.core.config.CoreConfig
@@ -10,6 +11,7 @@ import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DoctorRepo
 import com.symptree.core.db.MigrationRunner
+import com.symptree.core.db.PatientAccountRepo
 import com.symptree.core.db.PendingBookingRepo
 import com.symptree.core.db.PostgresDatabase
 import com.symptree.core.db.ReminderRepo
@@ -23,6 +25,7 @@ import com.symptree.core.routes.admin.adminRoutes
 import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
+import com.symptree.core.routes.patientTokenRoutes
 import com.symptree.core.scheduler.HttpBookingCancelNotifier
 import com.symptree.core.scheduler.HttpReminderDispatcher
 import com.symptree.core.scheduler.ReminderScheduler
@@ -67,6 +70,7 @@ fun main() {
     val pendingBookingRepo = PendingBookingRepo(database)
     val clinicUserRepo = ClinicUserRepo(database)
     val piiCipher = PiiCipher(config.piiKeyBytes())
+    val patientTokens = PatientTokenService(PatientAccountRepo(database))
     val llmRouter = OpenAiLlmRouterClient(apiKey = config.openAiApiKey, model = config.openAiModel)
     val clock = Clock.systemUTC()
 
@@ -145,7 +149,8 @@ fun main() {
         routing {
             healthRoutes()
             clinicRoutes(clinicRepo, clinicUserRepo, config.platformAdminApiKey)
-            botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret)
+            botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
+            patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
             adminRoutes(adminDeps)
         }
     }.start(wait = true)

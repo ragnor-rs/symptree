@@ -13,6 +13,7 @@ import com.symptree.core.db.SessionRepo
 import com.symptree.core.model.Clinic
 import com.symptree.core.model.Doctor
 import com.symptree.core.model.NewDoctor
+import com.symptree.core.model.Platform
 import com.symptree.core.source.internal.WeeklyHours
 import com.symptree.core.symptomizer.ClinicAction
 import com.symptree.core.symptomizer.ConclusionNode
@@ -981,8 +982,10 @@ private suspend fun RoutingContext.handleCancelBooking(deps: AdminDeps, claims: 
     // Best-effort patient notification. The cancel has already committed (the slot
     // is freed), so a messaging-module failure must NOT undo it or fail the request —
     // we log a warning and report notified=false so the panel can surface it.
+    // AC-QS8646.14 — a booking made on a platform with no push (a patient account)
+    // has no chat to notify, so none is attempted.
     val session = deps.sessions.findById(cancelled.sessionId)
-    val notified = if (session == null) {
+    val notified = if (session == null || Platform.fromWire(session.platform)?.push == false) {
         false
     } else {
         try {

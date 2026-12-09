@@ -52,13 +52,14 @@ class BookingRepo(private val database: PostgresDatabase) {
     private val exclusionViolation = "23P01"
 
     /**
-     * Insert a confirmed booking row for [slot], owned by the active session of
-     * [patient] within [clinicId]. `external_appointment_id` is NULL for the
+     * Insert a confirmed booking row for [slot], owned by the session [patient]
+     * names within [clinicId] (or, where it names none, its most recent one). `external_appointment_id` is NULL for the
      * internal source (symptree is the calendar of record). A racing overlap on
      * the internal `EXCLUDE` guard surfaces as [SlotTakenException].
      */
     fun insert(clinicId: Long, slot: Slot, patient: PatientRef): Booking {
-        val sessionId = resolveSessionId(clinicId, patient)
+        val sessionId = patient.sessionId?.also { requireSessionInClinic(clinicId, it) }
+            ?: resolveSessionId(clinicId, patient)
         val sql = """
             INSERT INTO bookings
                 (clinic_id, session_id, source_id, external_doctor_id, doctor_identity_id,
@@ -92,7 +93,24 @@ class BookingRepo(private val database: PostgresDatabase) {
         }
     }
 
-    /** Resolve the most-recent active session for the patient's external id within the clinic. */
+    /** The session a booking names must be one of [clinicId]'s. */
+    private fun requireSessionInClinic(clinicId: Long, sessionId: Long) {
+        database.getConnection().use { conn ->
+            conn.prepareStatement("SELECT 1 FROM sessions WHERE id = ? AND clinic_id = ?").use { ps ->
+                ps.setLong(1, sessionId)
+                ps.setLong(2, clinicId)
+                ps.executeQuery().use { rs ->
+                    check(rs.next()) { "session $sessionId is not a session of clinic=$clinicId" }
+                }
+            }
+        }
+    }
+
+    /**
+     * Resolve the most-recent active session for the patient's external id within
+     * the clinic. Only for a [PatientRef] that names no session: the id alone is
+     * ambiguous across platforms, so every caller that has the session passes it.
+     */
     private fun resolveSessionId(clinicId: Long, patient: PatientRef): Long {
         val externalId = patient.externalId
             ?: error("internal booking requires a patient externalId to bind the session")
