@@ -77,6 +77,7 @@ Filled in alongside per-FR drafting in `specs/frs/<id>.md`. Headline threats alr
 |---------------|---------------|------------|
 | Clinic A reads clinic B's session data | Crafted clinic-admin REST call with mismatched `clinic_id` | Every admin route validates `clinic_id` against the API key's owning clinic at the route boundary; FR for clinic-admin auth (M2) makes this a hard AC. |
 | Patient evades triage by manipulating LLM into a specific conclusion (e.g., to upsell a test for a kickback) | Prompt-injection in free-form symptom text | LLM auxiliary contract (§ 2.3) — LLM output is validated against the tree-walker's view of legal next-state; LLM cannot name conclusions or specialists not reachable from the current node. |
+| Attacker acts as a patient of a clinic's app (FR-TT7WZ2) | Brute force or identity enumeration at the public patient sign-in endpoint; a patient token copied off a device | Sign-in issues a token only once the person shows they control an identity (issue #35), with rate limiting and identical refusals; the token lives only in platform secure storage and is revoked on sign-out (AC-TT7WZ2.7); every turn is checked against the token's clinic and account (technical-spec.md § 3.2). |
 | Adversary harvests symptom data + Telegram IDs for re-sale | Compromise of Postgres / leaked backup | At-rest AES-256 of PII columns (§ 2.5); backup encryption is a deployment requirement. |
 
 ## 5. Out of Scope
