@@ -130,6 +130,29 @@ come up fine without a bot token. The `messaging` service needs a real
 `Telegram disabled … Bot module idle` and exits 0, leaving the other three
 services running normally.
 
+### Demo clinic data
+
+The shipped demo tree is placeholder text, so a bot session on it says little.
+For a demo worth clicking through, seed the local stack (once it is up):
+
+```bash
+./scripts/demo-data/seed-local.sh
+```
+
+It creates the bot's clinic (`CLINIC_SLUG`) if missing and prints its one-time
+admin password, loads eight symptom trees in RU + KK (headache, sore throat,
+chest pain, abdominal pain, back pain, cough and fever, rash, palpitations and
+blood pressure), disables the placeholder tree, sets Almaty time with a
+2-hour minimum booking lead, and adds eight doctors covering every specialist
+those trees route to. A re-run leaves what exists alone.
+
+⚠️ **The tree content is demo text, not clinically reviewed** — written from
+widely published triage red flags so a walk reads like a consultation. Never
+use it with real patients. The trees are test resources
+(`core/src/test/resources/demo/algorithms/`, held by `DemoTreeCatalogueTest`)
+and core never seeds them; edit `scripts/demo-data/gen_trees.py` and re-run it
+to change them.
+
 ## What a session looks like
 
 Walking the shipped demo tree in Russian. The questions are placeholder text —
@@ -200,7 +223,7 @@ daemon. Verify properly with:
 ./gradlew clean detekt test --rerun-tasks --no-build-cache
 ```
 
-Current suite: 455 tests (core 369, messaging 51, admin-panel 35).
+Current suite: 479 tests (core 393, messaging 51, admin-panel 35).
 
 ### LLM router eval
 
