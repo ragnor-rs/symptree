@@ -57,23 +57,42 @@ object PostgresTestSupport {
      * Drop the public schema and re-apply every migration found in `database/`.
      * Tests call this in @BeforeEach.
      */
-    fun freshSchema() {
+    fun freshSchema() = freshSchemaBefore(null)
+
+    /**
+     * Drop the public schema and re-apply every migration whose file name sorts
+     * before [firstSkipped] (all of them when `null`), so a test can seed the
+     * schema as it stood and then [applyMigration] the one under test.
+     */
+    fun freshSchemaBefore(firstSkipped: String?) {
         DriverManager.getConnection(jdbcUrl(), container.username, container.password).use { conn ->
             conn.createStatement().use { st ->
                 st.execute("DROP SCHEMA IF EXISTS public CASCADE")
                 st.execute("CREATE SCHEMA public")
             }
-            val migrations = resolveMigrationDir().listFiles { f ->
-                f.isFile && f.name.endsWith(".sql")
-            }?.sortedBy { it.name } ?: emptyList()
+            val migrations = migrationFiles()
             check(migrations.isNotEmpty()) {
                 "no SQL migrations found in ${resolveMigrationDir().absolutePath}"
             }
-            for (file in migrations) {
+            for (file in migrations.filter { firstSkipped == null || it.name < firstSkipped }) {
                 conn.createStatement().use { st -> st.execute(file.readText()) }
             }
         }
     }
+
+    /** Apply the one migration file named [name], as the runner would: in a single transaction. */
+    fun applyMigration(name: String) {
+        val file = migrationFiles().single { it.name == name }
+        DriverManager.getConnection(jdbcUrl(), container.username, container.password).use { conn ->
+            conn.autoCommit = false
+            conn.createStatement().use { st -> st.execute(file.readText()) }
+            conn.commit()
+        }
+    }
+
+    private fun migrationFiles(): List<File> =
+        resolveMigrationDir().listFiles { f -> f.isFile && f.name.endsWith(".sql") }
+            ?.sortedBy { it.name } ?: emptyList()
 
     private fun resolveMigrationDir(): File {
         // Test working dir is the module dir (`core/`); migrations live at repo root.

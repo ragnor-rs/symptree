@@ -3,6 +3,7 @@ package com.symptree.core.crypto
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
@@ -66,7 +67,27 @@ class PiiCipher(key: ByteArray) {
         return String(pt, Charsets.UTF_8)
     }
 
+    /**
+     * A deterministic keyed digest of [value] (HMAC-SHA256, hex), for finding a
+     * PII value by equality without storing it: the same value always gives the
+     * same digest, and the digest cannot be reversed or recomputed without the
+     * key. The HMAC key is derived from the AES key, so the two never coincide.
+     */
+    fun blindIndex(value: String): String {
+        val mac = Mac.getInstance(HMAC)
+        mac.init(indexKey)
+        return mac.doFinal(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+
+    private val indexKey: SecretKeySpec = run {
+        val mac = Mac.getInstance(HMAC)
+        mac.init(SecretKeySpec(key.copyOf(), HMAC))
+        SecretKeySpec(mac.doFinal(INDEX_KEY_LABEL.toByteArray(Charsets.UTF_8)), HMAC)
+    }
+
     private companion object {
+        const val HMAC = "HmacSHA256"
+        const val INDEX_KEY_LABEL = "symptree-blind-index-v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val KEY_BYTES = 32
         const val IV_BYTES = 12

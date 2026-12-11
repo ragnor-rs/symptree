@@ -24,4 +24,6 @@ data class Session(
     val currentNodeId: String?,
     val history: JsonArray,
     val status: String,
+    /** The patient the session belongs to (issue #34); `null` only once the session is anonymized. */
+    val patientId: Long? = null,
 )
