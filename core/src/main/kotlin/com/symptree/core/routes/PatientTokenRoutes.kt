@@ -32,11 +32,15 @@ private data class IssuePatientTokenResponse(
 private data class PatientTokenRequest(val token: String)
 
 @Serializable
-private data class IntrospectPatientTokenResponse(
+private data class ActivePatientTokenResponse(
     val active: Boolean,
-    @SerialName("clinic_slug") val clinicSlug: String? = null,
-    @SerialName("account_id") val accountId: String? = null,
+    @SerialName("clinic_slug") val clinicSlug: String,
+    @SerialName("account_id") val accountId: String,
 )
+
+/** An unknown or revoked token: `{active: false}` and nothing else (technical-spec.md § 3.1). */
+@Serializable
+private data class InactivePatientTokenResponse(val active: Boolean = false)
 
 private const val CHANNEL_SECRET_HEADER = "X-API-Key"
 
@@ -103,16 +107,18 @@ fun Route.patientTokenRoutes(
         val request = call.receiveOrNull<PatientTokenRequest>() ?: return@post
         val identity = patientTokens.resolve(request.token)
         val clinic = identity?.let { clinicRepo.findById(it.clinicId) }
-        val body = if (identity == null || clinic == null) {
-            IntrospectPatientTokenResponse(active = false)
+        if (identity == null || clinic == null) {
+            call.respond(HttpStatusCode.OK, InactivePatientTokenResponse())
         } else {
-            IntrospectPatientTokenResponse(
-                active = true,
-                clinicSlug = clinic.slug,
-                accountId = identity.accountId.toString(),
+            call.respond(
+                HttpStatusCode.OK,
+                ActivePatientTokenResponse(
+                    active = true,
+                    clinicSlug = clinic.slug,
+                    accountId = identity.accountId.toString(),
+                ),
             )
         }
-        call.respond(HttpStatusCode.OK, body)
     }
 
     post("/api/v1/patient-tokens/revoke") {
