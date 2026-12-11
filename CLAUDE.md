@@ -132,7 +132,7 @@ Branch types align with the Conventional Commits subjects below (`feat | fix | d
 
 ## DO NOT
 
-- Do not commit without user approval
+- Do not commit to `main` without user approval. Commits and pushes to an existing non-`main` branch (an item's `feat/…`, `fix/…`, `chore/…`) need no ask; merging into `main` is still asked for
 - Do not add features not in the spec
 - Do not introduce an ORM, JPA, or Spring — this project deliberately uses raw JDBC + Ktor
 - Do not introduce DI frameworks (Koin / Dagger) without a spec — wire dependencies by hand from `main()`
