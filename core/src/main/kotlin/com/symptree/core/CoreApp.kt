@@ -9,6 +9,7 @@ import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.ClinicUserRepo
+import com.symptree.core.db.DeviceTokenRepo
 import com.symptree.core.db.DoctorRepo
 import com.symptree.core.db.MigrationRunner
 import com.symptree.core.db.PatientAccountRepo
@@ -20,11 +21,17 @@ import com.symptree.core.llm.OpenAiLlmRouterClient
 import com.symptree.core.plugins.configureCallLogging
 import com.symptree.core.plugins.configureSerialization
 import com.symptree.core.plugins.configureStatusPages
+import com.symptree.core.push.ApnsTransport
+import com.symptree.core.push.FcmTransport
+import com.symptree.core.push.PushProvider
+import com.symptree.core.push.PushReminderDispatcher
+import com.symptree.core.push.PushTransport
 import com.symptree.core.routes.admin.AdminDeps
 import com.symptree.core.routes.admin.adminRoutes
 import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
+import com.symptree.core.routes.patientAppRoutes
 import com.symptree.core.routes.patientTokenRoutes
 import com.symptree.core.scheduler.HttpBookingCancelNotifier
 import com.symptree.core.scheduler.HttpReminderDispatcher
@@ -127,10 +134,14 @@ fun main() {
     // AC-W03362.8 — the reminder scheduler runs on its own IO dispatcher, polling
     // every 60s and POSTing due reminders to the messaging module. Survives
     // restarts (past-due `pending` rows are picked up on the first poll).
+    // Issue #21 — a patient account's reminders go to its registered devices; a
+    // provider with no credentials configured sends nothing and logs why.
+    val deviceTokenRepo = DeviceTokenRepo(database)
     val reminderScheduler = ReminderScheduler(
         reminderRepo = reminderRepo,
         dispatcher = HttpReminderDispatcher(config.botInternalBaseUrl, config.botInternalSharedSecret),
         clock = clock,
+        pushDispatcher = PushReminderDispatcher(deviceTokenRepo, pushTransports(config, clock)),
     )
     CoroutineScope(Dispatchers.IO).launch {
         logger.info("Reminder scheduler started (poll every {}ms)", REMINDER_POLL_INTERVAL_MS)
@@ -151,10 +162,21 @@ fun main() {
             clinicRoutes(clinicRepo, clinicUserRepo, config.platformAdminApiKey)
             botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
+            patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, patientTokens::resolve)
             adminRoutes(adminDeps)
         }
     }.start(wait = true)
 }
+
+/** Issue #21 — one transport per push provider whose credentials are configured. */
+private fun pushTransports(config: CoreConfig, clock: Clock): Map<PushProvider, PushTransport> =
+    buildMap {
+        config.fcm?.let { put(PushProvider.FCM, FcmTransport(it, clock)) }
+        config.apns?.let {
+            val baseUrl = if (config.apnsSandbox) ApnsTransport.SANDBOX_URL else ApnsTransport.PRODUCTION_URL
+            put(PushProvider.APNS, ApnsTransport(it, clock, baseUrl))
+        }
+    }.also { logger.info("Push transports configured: {}", it.keys.map(PushProvider::wire)) }
 
 /** The clinic's IANA scheduling zone from `config.preferences.timezone` (default `UTC`). */
 private fun clinicZone(clinicRepo: ClinicRepo, clinicId: Long): String =

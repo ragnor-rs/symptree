@@ -26,6 +26,19 @@ private val logger = LoggerFactory.getLogger("com.symptree.core.db.ReminderRepo"
 data class ClaimedReminder(val id: Long, val payload: ReminderPayload)
 
 /**
+ * A reminder of a `PATIENT_ACCOUNT` session claimed by [ReminderRepo.claimDuePushBatch]
+ * (issue #21): who it is for and what it is about, and nothing a push could leak.
+ * [bookingId] is `null` when the booking it was scheduled for is cancelled or gone.
+ */
+data class ClaimedPushReminder(
+    val id: Long,
+    val clinicId: Long,
+    val accountId: Long,
+    val kind: ReminderKind,
+    val bookingId: Long?,
+)
+
+/**
  * Raw-JDBC repository for the `reminders` table.
  *
  * FR-VWRNDR — the `payload` JSONB column stores **semantic** fields only:
@@ -106,9 +119,10 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * gives exactly-once dispatch across concurrent scheduler instances. Dispatch
      * failures are reconciled by [markFailed] (`sent` -> `failed`).
      *
-     * AC-QS8646.14 — a reminder of a session on a platform with no push is never
-     * claimed, however the row came to exist: the dispatcher sends a bare
+     * AC-QS8646.14 — a reminder of a session on a platform with no push through
+     * `messaging` is never claimed here: the dispatcher sends a bare
      * `platform_user_id`, and `messaging` would read an account id as a chat id.
+     * Those rows are [claimDuePushBatch]'s.
      */
     fun claimDueBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedReminder> {
         val sql = """
@@ -152,6 +166,60 @@ class ReminderRepo(private val database: PostgresDatabase) {
         }
     }
 
+    /**
+     * Issue #21 — claim up to [limit] due `pending` reminders of `PATIENT_ACCOUNT`
+     * sessions for device push, atomically flipping each to `sent`, exactly as
+     * [claimDueBatch] does for the messaging path. These are the rows that path
+     * never claims, so each reminder goes out through exactly one channel.
+     *
+     * The booking a reminder is about is the session's booking at the reminder's
+     * slot, and is read here rather than stored, so a booking cancelled since the
+     * reminder was scheduled comes back as `null`.
+     */
+    fun claimDuePushBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedPushReminder> {
+        val sql = """
+            UPDATE reminders r SET status = 'sent', sent_at = NOW()
+            FROM sessions s
+            WHERE s.id = r.session_id AND r.id IN (
+                SELECT r2.id FROM reminders r2
+                JOIN sessions s2 ON s2.id = r2.session_id
+                WHERE r2.status = 'pending' AND r2.due_at < ? AND s2.platform = ?
+                ORDER BY r2.due_at ASC
+                FOR UPDATE OF r2 SKIP LOCKED
+                LIMIT ?
+            )
+            RETURNING r.id, r.clinic_id, r.kind, s.platform_user_id, (
+                SELECT b.id FROM bookings b
+                WHERE b.clinic_id = r.clinic_id AND b.session_id = r.session_id
+                  AND b.status <> 'cancelled'
+                  AND (EXTRACT(EPOCH FROM b.slot_at) * 1000)::bigint = (r.payload ->> 'slot_at')::bigint
+                ORDER BY b.id DESC LIMIT 1
+            ) AS booking_id
+        """.trimIndent()
+        database.getConnection().use { conn ->
+            conn.prepareStatement(sql).use { ps ->
+                ps.setTimestamp(1, Timestamp.from(nowPlusWindow))
+                ps.setString(2, Platform.PATIENT_ACCOUNT.name)
+                ps.setInt(3, limit)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<ClaimedPushReminder>()
+                    while (rs.next()) {
+                        val id = rs.getLong("id")
+                        val accountId = rs.getString("platform_user_id").toLongOrNull()
+                        val kind = runCatching { ReminderKind.fromWire(rs.getString("kind")) }.getOrNull()
+                        if (accountId == null || kind == null) {
+                            logger.warn("skipping push reminder {}: unreadable account id or kind", id)
+                            continue
+                        }
+                        val bookingId = rs.getLong("booking_id").takeUnless { rs.wasNull() }
+                        out += ClaimedPushReminder(id, rs.getLong("clinic_id"), accountId, kind, bookingId)
+                    }
+                    return out
+                }
+            }
+        }
+    }
+
     fun markFailed(id: Long) {
         update("UPDATE reminders SET status = 'failed' WHERE id = ?", id)
     }
@@ -181,8 +249,11 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * owning session (the [ReminderSink] adapter path: callers only hold a
      * `sessionId`). Joins `sessions` so the `payload` JSONB is self-contained.
      *
-     * AC-QS8646.14 — a session on a platform with no push (a patient account)
-     * has no chat to send to, so nothing is inserted for it and `null` comes back.
+     * A reminder is inserted for a session on every platform. Which channel
+     * delivers it is decided when it is claimed: [claimDueBatch] takes a
+     * messenger session's row to `messaging`, and [claimDuePushBatch] takes a
+     * patient account's row to the account's devices (issue #21), so a row of a
+     * patient account with no device registered reaches nobody.
      */
     @Suppress("LongParameterList")
     internal fun insertFromSession(
@@ -193,18 +264,17 @@ class ReminderRepo(private val database: PostgresDatabase) {
         doctorName: String,
         slotAt: Instant,
         clinicZone: String,
-    ): Long? {
+    ): Long {
         database.getConnection().use { conn ->
-            val (platform, platformUserId, language) = conn.prepareStatement(
-                "SELECT platform, platform_user_id, language FROM sessions WHERE id = ?",
+            val (platformUserId, language) = conn.prepareStatement(
+                "SELECT platform_user_id, language FROM sessions WHERE id = ?",
             ).use { ps ->
                 ps.setLong(1, sessionId)
                 ps.executeQuery().use { rs ->
                     check(rs.next()) { "session $sessionId not found for reminder insert" }
-                    Triple(rs.getString("platform"), rs.getString("platform_user_id"), rs.getString("language"))
+                    rs.getString("platform_user_id") to rs.getString("language")
                 }
             }
-            if (Platform.fromWire(platform)?.push == false) return null
             return insert(
                 conn, clinicId, sessionId, kind, dueAt, doctorName, slotAt, clinicZone, platformUserId, language,
             )

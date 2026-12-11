@@ -269,6 +269,42 @@ class BookingRepo(private val database: PostgresDatabase) {
         }
     }
 
+    /**
+     * Issue #21 — the booking [bookingId] as its patient sees it, or `null` unless
+     * it is in [clinicId] and was made in a `PATIENT_ACCOUNT` session of
+     * [accountId]. A booking of another account or clinic is indistinguishable
+     * from an absent one.
+     */
+    fun findForPatientAccount(clinicId: Long, accountId: Long, bookingId: Long): BookingListRow? {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "SELECT b.id, b.status, b.slot_at, b.slot_end, b.feedback_score, " +
+                    "COALESCE(di.display_name, b.external_doctor_id) AS doctor_name " +
+                    "FROM bookings b " +
+                    "JOIN sessions s ON s.id = b.session_id " +
+                    "LEFT JOIN doctor_identity di ON di.id = b.doctor_identity_id " +
+                    "WHERE b.id = ? AND b.clinic_id = ? AND s.clinic_id = ? " +
+                    "AND s.platform = 'PATIENT_ACCOUNT' AND s.platform_user_id = ?",
+            ).use { ps ->
+                ps.setLong(1, bookingId)
+                ps.setLong(2, clinicId)
+                ps.setLong(3, clinicId)
+                ps.setString(4, accountId.toString())
+                ps.executeQuery().use { rs ->
+                    if (!rs.next()) return null
+                    return BookingListRow(
+                        id = rs.getLong("id"),
+                        doctorName = rs.getString("doctor_name"),
+                        slotAt = rs.getTimestamp("slot_at").toInstant(),
+                        slotEnd = rs.getTimestamp("slot_end").toInstant(),
+                        status = rs.getString("status"),
+                        feedbackScore = rs.getInt("feedback_score").takeUnless { rs.wasNull() },
+                    )
+                }
+            }
+        }
+    }
+
     fun latestForSession(clinicId: Long, sessionId: Long): Booking? {
         database.getConnection().use { conn ->
             conn.prepareStatement(

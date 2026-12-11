@@ -1,0 +1,160 @@
+package com.symptree.core.routes
+
+import com.symptree.core.db.BookingRepo
+import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.DeviceTokenRepo
+import com.symptree.core.db.PatientIdentity
+import com.symptree.core.model.Clinic
+import com.symptree.core.push.DeviceToken
+import com.symptree.core.push.PushProvider
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.time.Instant
+
+@Serializable
+private data class PatientAppErrorResponse(val error: String)
+
+@Serializable
+private data class RegisterDeviceRequest(
+    val provider: String,
+    @SerialName("app_id") val appId: String,
+    val token: String,
+)
+
+@Serializable
+private data class RemoveDeviceRequest(
+    val provider: String,
+    val token: String,
+)
+
+@Serializable
+private data class PatientBookingResponse(
+    val id: Long,
+    val status: String,
+    @SerialName("doctor_name") val doctorName: String,
+    @Serializable(with = InstantEpochSerializer::class) @SerialName("slot_at") val slotAt: Instant,
+    @Serializable(with = InstantEpochSerializer::class) @SerialName("slot_end") val slotEnd: Instant,
+    @SerialName("clinic_zone") val clinicZone: String,
+)
+
+private const val PATIENT_BEARER_PREFIX = "Bearer "
+
+/** Longer than any FCM or APNs registration token or app id; a longer value is refused. */
+private const val MAX_DEVICE_FIELD_LENGTH = 4096
+
+/**
+ * FR-TT7WZ2 (issue #21) — what the patient app calls about its own patient,
+ * authenticated by the patient token alone in `Authorization: Bearer`. A token
+ * that is unknown or revoked gets 401 `patient_token_invalid`; a token of another
+ * clinic gets 403 `patient_token_forbidden`.
+ *
+ *  - `POST /api/v1/clinics/{slug}/patient/device-tokens` `{provider, app_id, token}`
+ *    → 204. Registers an FCM or APNs token for the token's account; reminders of
+ *    that account's bookings go out to it as push.
+ *  - `POST /api/v1/clinics/{slug}/patient/device-tokens/remove` `{provider, token}`
+ *    → 204, whether or not it was registered.
+ *  - `GET /api/v1/clinics/{slug}/patient/bookings/{id}` → 200 with the booking's
+ *    details, which a push leaves out (AC-TT7WZ2.8). A booking of another account
+ *    or clinic → 404 `booking_not_found`, as an absent one.
+ */
+fun Route.patientAppRoutes(
+    clinicRepo: ClinicRepo,
+    deviceTokens: DeviceTokenRepo,
+    bookings: BookingRepo,
+    resolvePatient: (String) -> PatientIdentity?,
+) {
+    post("/api/v1/clinics/{slug}/patient/device-tokens") {
+        val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
+        val request = call.receiveOrRefuse<RegisterDeviceRequest>() ?: return@post
+        val provider = PushProvider.fromWire(request.provider)
+        if (provider == null || !validField(request.token) || !validField(request.appId)) {
+            call.respond(HttpStatusCode.BadRequest, PatientAppErrorResponse("invalid_body"))
+            return@post
+        }
+        deviceTokens.register(patient.clinicId, patient.accountId, DeviceToken(provider, request.appId, request.token))
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    post("/api/v1/clinics/{slug}/patient/device-tokens/remove") {
+        val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
+        val request = call.receiveOrRefuse<RemoveDeviceRequest>() ?: return@post
+        val provider = PushProvider.fromWire(request.provider)
+        if (provider == null || !validField(request.token)) {
+            call.respond(HttpStatusCode.BadRequest, PatientAppErrorResponse("invalid_body"))
+            return@post
+        }
+        deviceTokens.remove(patient.clinicId, patient.accountId, provider, request.token)
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    get("/api/v1/clinics/{slug}/patient/bookings/{id}") {
+        val (clinic, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@get
+        val booking = call.parameters["id"]?.toLongOrNull()
+            ?.let { bookings.findForPatientAccount(patient.clinicId, patient.accountId, it) }
+        if (booking == null) {
+            call.respond(HttpStatusCode.NotFound, PatientAppErrorResponse("booking_not_found"))
+            return@get
+        }
+        call.respond(
+            HttpStatusCode.OK,
+            PatientBookingResponse(
+                id = booking.id,
+                status = booking.status,
+                doctorName = booking.doctorName,
+                slotAt = booking.slotAt,
+                slotEnd = booking.slotEnd,
+                clinicZone = clinicZone(clinic),
+            ),
+        )
+    }
+}
+
+private fun validField(value: String): Boolean = value.isNotBlank() && value.length <= MAX_DEVICE_FIELD_LENGTH
+
+/**
+ * The `{slug}` clinic and the patient its bearer token stands for, or `null`
+ * after responding: 404 for an unknown clinic, 401 for an unknown or revoked
+ * token, 403 for a token of another clinic.
+ */
+private suspend fun ApplicationCall.signedInPatient(
+    clinicRepo: ClinicRepo,
+    resolvePatient: (String) -> PatientIdentity?,
+): Pair<Clinic, PatientIdentity>? {
+    val clinic = clinicRepo.findBySlug(parameters["slug"].orEmpty())
+    if (clinic == null) {
+        respond(HttpStatusCode.NotFound, PatientAppErrorResponse("clinic_not_found"))
+        return null
+    }
+    val identity = request.headers[HttpHeaders.Authorization]
+        ?.takeIf { it.startsWith(PATIENT_BEARER_PREFIX, ignoreCase = true) }
+        ?.substring(PATIENT_BEARER_PREFIX.length)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.let(resolvePatient)
+    if (identity == null) {
+        respond(HttpStatusCode.Unauthorized, PatientAppErrorResponse("patient_token_invalid"))
+        return null
+    }
+    if (identity.clinicId != clinic.id) {
+        respond(HttpStatusCode.Forbidden, PatientAppErrorResponse("patient_token_forbidden"))
+        return null
+    }
+    return clinic to identity
+}
+
+/** Decodes the body, or responds 400 `invalid_body` and returns `null`. */
+private suspend inline fun <reified T : Any> ApplicationCall.receiveOrRefuse(): T? =
+    try {
+        receive<T>()
+    } catch (_: Exception) {
+        respond(HttpStatusCode.BadRequest, PatientAppErrorResponse("invalid_body"))
+        null
+    }

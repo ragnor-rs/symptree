@@ -333,7 +333,7 @@ private fun conclusionBody(node: ConclusionNode, lang: String): ConclusionBodyDt
 }
 
 /** Read the clinic's IANA display timezone from `config.preferences.timezone` (default `UTC`). */
-private fun clinicZone(clinic: Clinic): String =
+internal fun clinicZone(clinic: Clinic): String =
     runCatching {
         clinic.config["preferences"]?.jsonObject?.get("timezone")?.jsonPrimitive?.content
     }.getOrNull() ?: "UTC"

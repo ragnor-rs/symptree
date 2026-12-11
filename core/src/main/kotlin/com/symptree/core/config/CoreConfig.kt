@@ -1,5 +1,7 @@
 package com.symptree.core.config
 
+import com.symptree.core.push.ApnsCredentials
+import com.symptree.core.push.FcmCredentials
 import java.util.Base64
 
 data class CoreConfig(
@@ -22,6 +24,12 @@ data class CoreConfig(
     val adminTokenSecret: String,
     /** Admin bearer-token TTL in minutes (FR-MG7TSR / AC-MG7TSR.2); default 8h. */
     val adminTokenTtlMinutes: Long,
+    /** Issue #21 — the FCM service account; `null` sends no FCM push. */
+    val fcm: FcmCredentials? = null,
+    /** Issue #21 — the APNs signing key; `null` sends no APNs push. */
+    val apns: ApnsCredentials? = null,
+    /** Issue #21 — send APNs push to Apple's sandbox (development builds) rather than production. */
+    val apnsSandbox: Boolean = false,
 ) {
 
     /**
@@ -113,7 +121,36 @@ data class CoreConfig(
                 adminTokenSecret = adminTokenSecret,
                 adminTokenTtlMinutes = System.getenv("ADMIN_TOKEN_TTL_MINUTES")?.toLong()
                     ?: DEFAULT_ADMIN_TOKEN_TTL_MINUTES,
+                fcm = fcmFromEnv(),
+                apns = apnsFromEnv(),
+                apnsSandbox = System.getenv("APNS_SANDBOX") == "true",
             )
+        }
+
+        /**
+         * Issue #21 — `FCM_SERVICE_ACCOUNT_JSON` holds a service-account key file's
+         * content. Unset means no FCM push; set but unreadable refuses to start.
+         */
+        private fun fcmFromEnv(): FcmCredentials? {
+            val json = System.getenv("FCM_SERVICE_ACCOUNT_JSON")?.takeIf { it.isNotBlank() } ?: return null
+            return runCatching { FcmCredentials.fromServiceAccountJson(json) }.getOrElse {
+                error("FCM_SERVICE_ACCOUNT_JSON is set but is not a service-account key file: ${it.message}")
+            }
+        }
+
+        /**
+         * Issue #21 — `APNS_KEY_P8` (the `.p8` key's PEM), `APNS_KEY_ID` and
+         * `APNS_TEAM_ID` are set together or not at all. None means no APNs push.
+         */
+        private fun apnsFromEnv(): ApnsCredentials? {
+            val keyPem = System.getenv("APNS_KEY_P8")?.takeIf { it.isNotBlank() }
+            val keyId = System.getenv("APNS_KEY_ID")?.takeIf { it.isNotBlank() }
+            val teamId = System.getenv("APNS_TEAM_ID")?.takeIf { it.isNotBlank() }
+            if (keyPem == null && keyId == null && teamId == null) return null
+            check(keyPem != null && keyId != null && teamId != null) {
+                "APNs push needs APNS_KEY_P8, APNS_KEY_ID and APNS_TEAM_ID together; only some are set."
+            }
+            return ApnsCredentials(keyId = keyId, teamId = teamId, privateKeyPem = keyPem)
         }
 
         private fun isValidPiiKey(piiKey: String): Boolean {
