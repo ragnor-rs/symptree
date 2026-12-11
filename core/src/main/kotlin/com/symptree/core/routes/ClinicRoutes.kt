@@ -174,6 +174,18 @@ fun Route.clinicRoutes(repo: ClinicRepo, clinicUserRepo: ClinicUserRepo, platfor
             }
 
             val merged = deepMergeJsonObjects(clinic.config, sanitizedPatch)
+
+            // Issue #18: config.branding is served publicly, so a patch that
+            // leaves it malformed is refused before anything is persisted.
+            val brandingErrors = ClinicConfigValidator.validateBranding(merged)
+            if (brandingErrors.isNotEmpty()) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse("validation_failed", errors = brandingErrors),
+                )
+                return@put
+            }
+
             repo.updateConfig(clinic.id, merged)
 
             // Per AC-M3WYNS.4: INFO-log a redacted diff. We log per-key

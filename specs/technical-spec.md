@@ -171,7 +171,7 @@ CREATE TABLE clinics (
   name            TEXT NOT NULL,
   default_language TEXT NOT NULL,           -- ISO code: 'ru' | 'kk' | 'tr' | 'uz' | 'kg' | 'ka'
   allowed_languages TEXT[] NOT NULL,
-  config          JSONB NOT NULL DEFAULT '{}'::jsonb,  -- service catalog, per-source connection config, API key hash, preferences. preferences.timezone = IANA zone id (e.g. 'Asia/Tbilisi'), default 'UTC' — anchors doctor_weekly_hours wall-clock to UTC (see § Scheduling time model). preferences.min_lead_hours = minimum auto-booking lead time in hours, default 24 (FR-W03362 AC.13). preferences.first_day_of_week = the admin-panel weekly-hours grid's first day (0=Sun..6=Sat), default 1 (Monday) — display-ordering only, exposed via GET /api/v1/admin/clinic-settings (FR-XKH348)
+  config          JSONB NOT NULL DEFAULT '{}'::jsonb,  -- service catalog, per-source connection config, API key hash, preferences. preferences.timezone = IANA zone id (e.g. 'Asia/Tbilisi'), default 'UTC' — anchors doctor_weekly_hours wall-clock to UTC (see § Scheduling time model). preferences.min_lead_hours = minimum auto-booking lead time in hours, default 24 (FR-W03362 AC.13). preferences.first_day_of_week = the admin-panel weekly-hours grid's first day (0=Sun..6=Sat), default 1 (Monday) — display-ordering only, exposed via GET /api/v1/admin/clinic-settings (FR-XKH348). branding = {primary_color, accent_color: '#RRGGBB' | null, logo_url: absolute https URL | null}, no other key; validated on POST /api/v1/clinics and PUT .../config, served publicly by GET /api/v1/clinics/{slug}/profile (issue #18)
   is_active       BOOLEAN NOT NULL DEFAULT TRUE,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -422,6 +422,7 @@ supply their own clinically-reviewed content.
 - `GET /health` → `{"status":"ok"}` (no auth) — M1
 - `POST /api/v1/clinics` — clinic onboarding; platform-admin auth (static API key in M2)
 - `GET /api/v1/clinics/{slug}` — clinic config; platform-admin OR clinic-admin (matching slug)
+- `GET /api/v1/clinics/{slug}/profile` — the clinic's public profile, for a per-clinic app build (issue #18, AC-TT7WZ2.4); **no auth**. → 200 `{slug, name, branding: {primary_color, accent_color, logo_url}, default_language, allowed_languages, timezone}`: an allowlist, nothing else of the row or its config; unset branding fields are `null`, an unset timezone is `UTC`. An unknown slug and a disabled clinic (`is_active = false`) both answer the same 404 `{error: "not_found"}`. The one exception to the tenant auth ladder below.
 - `PUT /api/v1/clinics/{slug}/config` — clinic config; platform-admin OR clinic-admin. Strips `api_key_hash` from the incoming patch silently to preserve the "rotation only via re-POST" invariant; INFO-logs a redacted before/after diff with `clinic_id` and never logs the hash itself.
 - `POST /api/v1/clinics/{slug}/algorithms/{algorithm_key}/enable` — toggle algorithm on; platform-admin OR clinic-admin; idempotent
 - `POST /api/v1/clinics/{slug}/algorithms/{algorithm_key}/disable` — toggle algorithm off; platform-admin OR clinic-admin; idempotent

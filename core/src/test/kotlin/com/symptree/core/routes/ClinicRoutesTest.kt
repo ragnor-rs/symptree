@@ -276,6 +276,40 @@ class ClinicRoutesTest {
     }
 
     @Test
+    fun `issue 18 PUT config with malformed branding returns 400 and persists nothing`() = testApplication {
+        installApp()
+        val a = Fixtures.fixtureClinic(
+            repo, slug = "brand-a",
+            config = buildJsonObject {
+                put("branding", buildJsonObject { put("primary_color", JsonPrimitive("#0A6EBD")) })
+            },
+        )
+        val client = jsonClient()
+        val resp = client.put("/api/v1/clinics/brand-a/config") {
+            header("X-API-Key", a.apiKey)
+            contentType(ContentType.Application.Json)
+            setBody("""{"configPatch":{"branding":{"primary_color":"blue"}}}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, resp.status)
+        val stored = repo.findBySlug("brand-a")?.config?.get("branding")?.jsonObject
+            ?.get("primary_color")?.jsonPrimitive?.contentOrNull
+        assertEquals("#0A6EBD", stored, "a refused patch must leave the stored branding as it was")
+    }
+
+    @Test
+    fun `issue 18 PUT config with valid branding returns 200`() = testApplication {
+        installApp()
+        val a = Fixtures.fixtureClinic(repo, slug = "brand-b")
+        val client = jsonClient()
+        val resp = client.put("/api/v1/clinics/brand-b/config") {
+            header("X-API-Key", a.apiKey)
+            contentType(ContentType.Application.Json)
+            setBody("""{"configPatch":{"branding":{"logo_url":"https://cdn.example.com/b.png"}}}""")
+        }
+        assertEquals(HttpStatusCode.OK, resp.status)
+    }
+
+    @Test
     fun `AC-4 PUT config without key returns 401`() = testApplication {
         installApp()
         Fixtures.fixtureClinic(repo, slug = "merge-noauth")

@@ -28,11 +28,14 @@ import com.symptree.core.push.PushReminderDispatcher
 import com.symptree.core.push.PushTransport
 import com.symptree.core.routes.admin.AdminDeps
 import com.symptree.core.routes.admin.adminRoutes
+import com.symptree.core.model.DEFAULT_CLINIC_TIMEZONE
+import com.symptree.core.model.timezone
 import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
 import com.symptree.core.routes.patientAppRoutes
 import com.symptree.core.routes.patientTokenRoutes
+import com.symptree.core.routes.publicClinicRoutes
 import com.symptree.core.scheduler.HttpBookingCancelNotifier
 import com.symptree.core.scheduler.HttpReminderDispatcher
 import com.symptree.core.scheduler.ReminderScheduler
@@ -160,6 +163,7 @@ fun main() {
         routing {
             healthRoutes()
             clinicRoutes(clinicRepo, clinicUserRepo, config.platformAdminApiKey)
+            publicClinicRoutes(clinicRepo)
             botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
             patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, patientTokens::resolve)
@@ -178,12 +182,9 @@ private fun pushTransports(config: CoreConfig, clock: Clock): Map<PushProvider, 
         }
     }.also { logger.info("Push transports configured: {}", it.keys.map(PushProvider::wire)) }
 
-/** The clinic's IANA scheduling zone from `config.preferences.timezone` (default `UTC`). */
+/** The clinic's IANA scheduling zone ([timezone]; `UTC` for an unknown clinic). */
 private fun clinicZone(clinicRepo: ClinicRepo, clinicId: Long): String =
-    runCatching {
-        clinicRepo.findById(clinicId)?.config?.get("preferences")?.jsonObject
-            ?.get("timezone")?.jsonPrimitive?.content
-    }.getOrNull() ?: "UTC"
+    clinicRepo.findById(clinicId)?.timezone ?: DEFAULT_CLINIC_TIMEZONE
 
 /**
  * The clinic's minimum auto-booking lead time in hours from

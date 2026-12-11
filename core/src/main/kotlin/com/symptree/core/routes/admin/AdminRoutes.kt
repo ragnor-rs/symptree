@@ -14,6 +14,7 @@ import com.symptree.core.model.Clinic
 import com.symptree.core.model.Doctor
 import com.symptree.core.model.NewDoctor
 import com.symptree.core.model.Platform
+import com.symptree.core.model.timezone
 import com.symptree.core.source.internal.WeeklyHours
 import com.symptree.core.symptomizer.ClinicAction
 import com.symptree.core.symptomizer.ConclusionNode
@@ -771,7 +772,6 @@ private suspend fun RoutingContext.handleClinicSettings(deps: AdminDeps, claims:
 /** Reads the semantic settings view from a clinic's columns + `config.preferences`. */
 private fun Clinic.toSettingsResponse(): ClinicSettingsResponse {
     val prefs = config["preferences"]?.jsonObject
-    val timezone = prefs?.get("timezone")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: "UTC"
     val minLead = prefs?.get("min_lead_hours")?.jsonPrimitive?.intOrNull ?: DEFAULT_MIN_LEAD_HOURS
     val firstDay = prefs?.get("first_day_of_week")?.jsonPrimitive?.intOrNull?.takeIf { it in 0..6 }
         ?: DEFAULT_FIRST_DAY_OF_WEEK

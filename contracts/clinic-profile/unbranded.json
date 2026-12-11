@@ -1,0 +1,14 @@
+{
+    "slug": "plain-clinic",
+    "name": "Plain Clinic",
+    "branding": {
+        "primary_color": null,
+        "accent_color": null,
+        "logo_url": null
+    },
+    "default_language": "kk",
+    "allowed_languages": [
+        "kk"
+    ],
+    "timezone": "UTC"
+}

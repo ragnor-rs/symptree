@@ -1,6 +1,13 @@
 package com.symptree.core.validation
 
+import com.symptree.core.model.BRANDING_FIELDS
+import com.symptree.core.model.BRANDING_KEY
+import com.symptree.core.model.BRANDING_LOGO_URL
 import com.symptree.core.model.CreateClinicRequest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
 
 /**
  * Result of validating a [CreateClinicRequest] body.
@@ -22,6 +29,7 @@ sealed class ValidationResult {
  *  - `allowed_languages` must be a non-empty subset of [SUPPORTED_LANGUAGES]
  *  - `default_language` must appear in `allowed_languages`
  *  - `admin_email`, when supplied (FR-PRVSN2), must match a minimal e-mail shape
+ *  - `config.branding`, when supplied (issue #18), must pass [validateBranding]
  */
 object ClinicConfigValidator {
 
@@ -32,6 +40,8 @@ object ClinicConfigValidator {
     // authoritative validation is deferred to delivery; this only blocks obvious
     // garbage before a clinic row (and a login) is provisioned.
     private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+    private val COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
 
     fun validate(request: CreateClinicRequest): ValidationResult {
         val errors = mutableListOf<String>()
@@ -69,6 +79,49 @@ object ClinicConfigValidator {
             errors += "admin_email is not a valid e-mail address"
         }
 
+        errors += validateBranding(request.config)
+
         return if (errors.isEmpty()) ValidationResult.Ok else ValidationResult.Invalid(errors)
+    }
+
+    /**
+     * Checks `config.branding`, which the public clinic profile serves (issue #18).
+     * Absent is valid. When present it must be an object carrying only
+     * [BRANDING_FIELDS]; each field is `null` or a string of its own shape:
+     * colours are `#RRGGBB`, the logo is an absolute `https` URL with a host.
+     *
+     * Returns one message per problem, empty when the branding is valid.
+     */
+    fun validateBranding(config: JsonObject): List<String> {
+        val branding = config[BRANDING_KEY] ?: return emptyList()
+        if (branding is JsonNull) return emptyList()
+        if (branding !is JsonObject) return listOf("config.branding must be an object")
+
+        val errors = mutableListOf<String>()
+        val unknown = branding.keys - BRANDING_FIELDS
+        if (unknown.isNotEmpty()) {
+            errors += "config.branding has unknown fields: ${unknown.sorted()} (allowed: ${BRANDING_FIELDS.sorted()})"
+        }
+        for ((key, value) in branding) {
+            if (key !in BRANDING_FIELDS || value is JsonNull) continue
+            val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val valid = when (key) {
+                BRANDING_LOGO_URL -> text != null && isHttpsUrl(text)
+                else -> text != null && COLOR_REGEX.matches(text)
+            }
+            if (!valid) {
+                errors += if (key == BRANDING_LOGO_URL) {
+                    "config.branding.$key must be an absolute https URL"
+                } else {
+                    "config.branding.$key must be a #RRGGBB colour"
+                }
+            }
+        }
+        return errors
+    }
+
+    private fun isHttpsUrl(text: String): Boolean {
+        val uri = runCatching { URI(text) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
     }
 }
