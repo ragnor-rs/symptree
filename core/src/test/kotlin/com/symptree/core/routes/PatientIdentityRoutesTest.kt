@@ -192,7 +192,8 @@ class PatientIdentityRoutesTest {
         assertEquals("true", live.getValue("active").jsonPrimitive.content)
         assertEquals("pa-introspect", live.getValue("clinic_slug").jsonPrimitive.content)
         assertEquals(patient.accountId, live.getValue("account_id").jsonPrimitive.content)
-        assertEquals("false", unknown.getValue("active").jsonPrimitive.content)
+        // technical-spec.md § 3.1: an inactive token is `{active: false}` and nothing else.
+        assertEquals(Json.parseToJsonElement("""{"active":false}"""), unknown)
         assertEquals(
             HttpStatusCode.Unauthorized,
             client.post("/api/v1/patient-tokens/introspect") {
@@ -306,8 +307,7 @@ class PatientIdentityRoutesTest {
 
         assertEquals(HttpStatusCode.Unauthorized, ingress(clinic.slug, patient.accountId, patient.token).status)
         val introspected = Json.parseToJsonElement(tokenCall("introspect", patient.token).bodyAsText()).jsonObject
-        assertEquals("false", introspected.getValue("active").jsonPrimitive.content)
-        assertFalse(introspected.toString().contains("pa-revoke"), "a revoked token must not name its clinic")
+        assertEquals(Json.parseToJsonElement("""{"active":false}"""), introspected)
         // Revoking again, or revoking a token that never existed, is not an error.
         assertEquals(HttpStatusCode.NoContent, tokenCall("revoke", patient.token).status)
         assertEquals(HttpStatusCode.NoContent, tokenCall("revoke", "made-up").status)
