@@ -25,10 +25,13 @@ enum class AddIdentityResult {
  * Raw-JDBC access to the global `patients` and `patient_identities` rows (issue #34).
  *
  * These are the platform's only rows with no `clinic_id` (requirements.md § 2.1):
- * a patient is the person, the same at every clinic. Nothing here is reachable
- * from a clinic-facing route, and no clinic-facing response carries a patient id;
- * what a patient did at a clinic is read through that clinic's own sessions and
- * bookings, scoped by `clinic_id` as everything else.
+ * a patient is the person, the same at every clinic. The request path touches
+ * them in one way only: a first contact resolves its identity to a patient id
+ * ([resolveOrCreatePatient]), which stamps the new session or account and is
+ * never returned. No clinic-facing route calls this class, and no clinic-facing
+ * response carries a patient id or an identity; what a patient did at a clinic
+ * is read through that clinic's own sessions and bookings, scoped by `clinic_id`
+ * as everything else.
  */
 class PatientRepo(private val database: PostgresDatabase) {
 
@@ -120,6 +123,44 @@ internal fun Connection.resolveOrCreatePatient(kind: String, value: String): Lon
     }
     rollback(savepoint)
     return checkNotNull(patientHolding(kind, value)) { "identity $kind vanished after a conflicting insert" }
+}
+
+/** The identity a session carried before it was anonymized, and the patient it belonged to. */
+internal data class ErasedIdentity(val kind: String, val value: String, val patientId: Long?)
+
+/**
+ * After a session is anonymized, remove the erased messenger id from the global
+ * rows when no session still carries it: its identity row, every challenge for
+ * it, and the patient, where that leaves them with no identity and no session.
+ * A patient account id is not PII and stays with its account; an id another
+ * session still carries stays, that session's own row holding it anyway.
+ */
+internal fun Connection.forgetErasedIdentity(erased: ErasedIdentity) {
+    if (erased.kind == IdentityKind.PATIENT_ACCOUNT.name) return
+    val stillCarried = prepareStatement(
+        "SELECT 1 FROM sessions WHERE upper(platform) = ? AND platform_user_id = ? LIMIT 1",
+    ).use { ps ->
+        ps.setString(1, erased.kind)
+        ps.setString(2, erased.value)
+        ps.executeQuery().use { rs -> rs.next() }
+    }
+    if (stillCarried) return
+    for (table in listOf("patient_identities", "identity_proofs")) {
+        prepareStatement("DELETE FROM $table WHERE kind = ? AND value = ?").use { ps ->
+            ps.setString(1, erased.kind)
+            ps.setString(2, erased.value)
+            ps.executeUpdate()
+        }
+    }
+    val patientId = erased.patientId ?: return
+    prepareStatement(
+        "DELETE FROM patients p WHERE p.id = ? " +
+            "AND NOT EXISTS (SELECT 1 FROM patient_identities i WHERE i.patient_id = p.id) " +
+            "AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.patient_id = p.id)",
+    ).use { ps ->
+        ps.setLong(1, patientId)
+        ps.executeUpdate()
+    }
 }
 
 /** Runs [block] on one connection in one transaction, committing on success and rolling back on failure. */

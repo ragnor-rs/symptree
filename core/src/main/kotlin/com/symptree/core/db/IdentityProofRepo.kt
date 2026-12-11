@@ -11,19 +11,45 @@ import java.time.Instant
  */
 class IdentityProofRepo(private val database: PostgresDatabase) {
 
-    fun insert(identity: ExternalIdentity, codeHash: String, expiresAt: Instant): Long {
-        database.getConnection().use { conn ->
-            conn.prepareStatement(
-                "INSERT INTO identity_proofs (kind, value, code_hash, expires_at) VALUES (?, ?, ?, ?) RETURNING id",
-            ).use { ps ->
-                ps.setString(1, identity.kind.name)
-                ps.setString(2, identity.value)
-                ps.setString(3, codeHash)
-                ps.setTimestamp(4, Timestamp.from(expiresAt))
-                ps.executeQuery().use { rs ->
-                    check(rs.next()) { "INSERT ... RETURNING produced no row" }
-                    return rs.getLong(1)
-                }
+    /**
+     * Insert a challenge for [identity] unless [maxLive] challenges for it are
+     * already live at [now]: unspent and unexpired, an over-tried one counting
+     * until it expires. Returns its id,
+     * or `null` when nothing was inserted. Concurrent calls for one identity are
+     * serialised by a transaction-scoped advisory lock on it, so the cap holds.
+     */
+    fun insertUnlessLive(
+        identity: ExternalIdentity,
+        codeHash: String,
+        now: Instant,
+        expiresAt: Instant,
+        maxLive: Int,
+    ): Long? = database.inTransaction { conn ->
+        conn.prepareStatement("SELECT pg_advisory_xact_lock(hashtext(? || ':' || ?))").use { ps ->
+            ps.setString(1, identity.kind.name)
+            ps.setString(2, identity.value)
+            ps.executeQuery().close()
+        }
+        val live = conn.prepareStatement(
+            "SELECT count(*) FROM identity_proofs " +
+                "WHERE kind = ? AND value = ? AND consumed_at IS NULL AND expires_at > ?",
+        ).use { ps ->
+            ps.setString(1, identity.kind.name)
+            ps.setString(2, identity.value)
+            ps.setTimestamp(3, Timestamp.from(now))
+            ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+        }
+        if (live >= maxLive) return@inTransaction null
+        conn.prepareStatement(
+            "INSERT INTO identity_proofs (kind, value, code_hash, expires_at) VALUES (?, ?, ?, ?) RETURNING id",
+        ).use { ps ->
+            ps.setString(1, identity.kind.name)
+            ps.setString(2, identity.value)
+            ps.setString(3, codeHash)
+            ps.setTimestamp(4, Timestamp.from(expiresAt))
+            ps.executeQuery().use { rs ->
+                check(rs.next()) { "INSERT ... RETURNING produced no row" }
+                rs.getLong(1)
             }
         }
     }

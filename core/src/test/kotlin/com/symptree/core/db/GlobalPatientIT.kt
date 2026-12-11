@@ -95,7 +95,7 @@ class GlobalPatientIT {
     fun `sessions and bookings are read by patient id whichever channel made them`() {
         val telegram = sessions.insertActive(clinicA, "TELEGRAM", "tg-ch", "ru")
         val patient = patientOf(telegram)
-        val issued = service().challenge(ExternalIdentity(IdentityKind.TELEGRAM, "tg-ch"))
+        val issued = issue(ExternalIdentity(IdentityKind.TELEGRAM, "tg-ch"))
         val account = PatientAccountRepo(db)
             .createAccountFor(clinicA, assertNotNull(service().verify(issued.proofId, issued.code)))
         val viaApp = sessions.insertActive(clinicA, "PATIENT_ACCOUNT", account.toString(), "ru")
@@ -109,7 +109,7 @@ class GlobalPatientIT {
     @Test
     fun `an account made for an identity nobody holds yet starts a patient holding both`() {
         val email = service().identity(IdentityKind.EMAIL, "new@example.com")
-        val issued = service().challenge(email)
+        val issued = issue(email)
 
         val account = PatientAccountRepo(db)
             .createAccountFor(clinicA, assertNotNull(service().verify(issued.proofId, issued.code)))
@@ -131,7 +131,7 @@ class GlobalPatientIT {
             service().identity(IdentityKind.EMAIL, "Person@Example.com"),
             service().identity(IdentityKind.PATIENT_ACCOUNT, "9001"),
         )) {
-            val issued = service().challenge(identity)
+            val issued = issue(identity)
             assertEquals(
                 AddIdentityResult.ADDED,
                 patients.addIdentity(patient, assertNotNull(service().verify(issued.proofId, issued.code))),
@@ -171,7 +171,7 @@ class GlobalPatientIT {
         val patient = patientOf(sessions.insertActive(clinicA, "TELEGRAM", "tg-claim", "ru"))
         val email = service().identity(IdentityKind.EMAIL, "me@example.com")
 
-        val issued = service().challenge(email)
+        val issued = issue(email)
         val proven = assertNotNull(service().verify(issued.proofId, issued.code))
 
         assertEquals(AddIdentityResult.ADDED, patients.addIdentity(patient, proven))
@@ -181,7 +181,7 @@ class GlobalPatientIT {
 
     @Test
     fun `a wrong code proves nothing`() {
-        val issued = service().challenge(service().identity(IdentityKind.EMAIL, "me@example.com"))
+        val issued = issue(service().identity(IdentityKind.EMAIL, "me@example.com"))
 
         assertNull(service().verify(issued.proofId, wrong(issued.code)))
         assertNull(service().verify(issued.proofId + 1, issued.code))
@@ -189,7 +189,7 @@ class GlobalPatientIT {
 
     @Test
     fun `a challenge is spent by its first success`() {
-        val issued = service().challenge(service().identity(IdentityKind.EMAIL, "me@example.com"))
+        val issued = issue(service().identity(IdentityKind.EMAIL, "me@example.com"))
 
         assertNotNull(service().verify(issued.proofId, issued.code))
         assertNull(service().verify(issued.proofId, issued.code))
@@ -198,8 +198,10 @@ class GlobalPatientIT {
     @Test
     fun `an expired challenge proves nothing`() {
         val issuedAt = Instant.parse("2027-01-01T10:00:00Z")
-        val issued = service(Clock.fixed(issuedAt, ZoneOffset.UTC))
-            .challenge(service().identity(IdentityKind.EMAIL, "me@example.com"))
+        val issued = assertNotNull(
+            service(Clock.fixed(issuedAt, ZoneOffset.UTC))
+                .challenge(service().identity(IdentityKind.EMAIL, "me@example.com")),
+        )
 
         val late = Clock.fixed(issuedAt.plus(IdentityProofService.DEFAULT_TTL).plus(Duration.ofSeconds(1)), ZoneOffset.UTC)
         assertNull(service(late).verify(issued.proofId, issued.code))
@@ -207,7 +209,7 @@ class GlobalPatientIT {
 
     @Test
     fun `too many wrong codes spend the challenge even for the right one`() {
-        val issued = service().challenge(service().identity(IdentityKind.EMAIL, "me@example.com"))
+        val issued = issue(service().identity(IdentityKind.EMAIL, "me@example.com"))
         repeat(IdentityProofService.DEFAULT_MAX_ATTEMPTS) {
             assertNull(service().verify(issued.proofId, wrong(issued.code)))
         }
@@ -216,12 +218,40 @@ class GlobalPatientIT {
     }
 
     @Test
+    fun `no more challenges are minted while the cap for one identity is live`() {
+        val email = service().identity(IdentityKind.EMAIL, "me@example.com")
+        val live = List(IdentityProofService.DEFAULT_MAX_LIVE) { issue(email) }
+
+        assertNull(service().challenge(email))
+        assertNotNull(service().challenge(service().identity(IdentityKind.EMAIL, "other@example.com")))
+
+        assertNotNull(service().verify(live.first().proofId, live.first().code))
+        assertNotNull(service().challenge(email))
+    }
+
+    @Test
+    fun `a stored proof code cannot be recovered by hashing every code`() {
+        val issued = issue(service().identity(IdentityKind.EMAIL, "me@example.com"))
+        val stored = db.getConnection().use { conn ->
+            conn.prepareStatement("SELECT code_hash FROM identity_proofs WHERE id = ?").use { ps ->
+                ps.setLong(1, issued.proofId)
+                ps.executeQuery().use { rs -> rs.next(); rs.getString(1) }
+            }
+        }
+        val unkeyed = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(issued.code.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        assertNotEquals(unkeyed, stored)
+        assertFalse(stored.contains(issued.code))
+    }
+
+    @Test
     fun `a shown claim on an identity another patient holds adds nothing and moves nothing`() {
         val holder = patientOf(sessions.insertActive(clinicA, "TELEGRAM", "tg-held", "ru"))
         val claimant = patientOf(sessions.insertActive(clinicA, "WHATSAPP", "wa-claimant", "ru"))
         val held = ExternalIdentity(IdentityKind.TELEGRAM, "tg-held")
 
-        val issued = service().challenge(held)
+        val issued = issue(held)
         val proven = assertNotNull(service().verify(issued.proofId, issued.code))
 
         assertEquals(AddIdentityResult.HELD_BY_ANOTHER_PATIENT, patients.addIdentity(claimant, proven))
@@ -253,15 +283,85 @@ class GlobalPatientIT {
         assertEquals(beforeBookings, BookingRepo(db).listForClinic(clinicA))
     }
 
+    // --- Erasure ---
+
     @Test
-    fun `an anonymized session is detached from its patient`() {
+    fun `erasing the only session that carried a messenger id removes the id from the global rows`() {
         val session = sessions.insertActive(clinicA, "TELEGRAM", "tg-erase", "ru")
         val patient = patientOf(session)
+        val identity = ExternalIdentity(IdentityKind.TELEGRAM, "tg-erase")
+        issue(identity)
 
         assertEquals(1, sessions.anonymize(clinicA, session))
 
         assertNull(sessions.findById(session)?.patientId)
         assertTrue(sessions.listForPatient(clinicA, patient).isEmpty())
+        assertNull(patients.findPatientId(identity))
+        assertEquals(0, count("SELECT count(*) FROM identity_proofs WHERE value = 'tg-erase'"))
+        assertEquals(0, count("SELECT count(*) FROM patients WHERE id = $patient"))
+    }
+
+    @Test
+    fun `erasing one clinic's session keeps the identity another session still carries`() {
+        val atA = sessions.insertActive(clinicA, "TELEGRAM", "tg-kept", "ru")
+        val atB = sessions.insertActive(clinicB, "TELEGRAM", "tg-kept", "ru")
+        val patient = patientOf(atA)
+
+        assertEquals(1, sessions.anonymize(clinicA, atA))
+
+        assertEquals(patient, patients.findPatientId(ExternalIdentity(IdentityKind.TELEGRAM, "tg-kept")))
+        assertEquals(patient, patientOf(atB))
+    }
+
+    @Test
+    fun `erasing a session keeps a patient who still holds another identity`() {
+        val session = sessions.insertActive(clinicA, "TELEGRAM", "tg-linked", "ru")
+        val patient = patientOf(session)
+        val email = service().identity(IdentityKind.EMAIL, "linked@example.com")
+        val issued = issue(email)
+        patients.addIdentity(patient, assertNotNull(service().verify(issued.proofId, issued.code)))
+
+        sessions.anonymize(clinicA, session)
+
+        assertNull(patients.findPatientId(ExternalIdentity(IdentityKind.TELEGRAM, "tg-linked")))
+        assertEquals(patient, patients.findPatientId(email))
+    }
+
+    // --- Concurrency ---
+
+    @Test
+    fun `concurrent first contacts through one identity end at one patient`() {
+        val clinics = ClinicRepo(db)
+        val clinicIds = List(CONCURRENT_CONTACTS) { Fixtures.fixtureClinic(clinics, slug = "gp-race-$it").clinic.id }
+        val start = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(CONCURRENT_CONTACTS)
+        try {
+            val futures = clinicIds.map { clinicId ->
+                pool.submit<Long> {
+                    start.await()
+                    sessions.insertActive(clinicId, "TELEGRAM", "tg-race", "ru")
+                }
+            }
+            start.countDown()
+            val sessionIds = futures.map { it.get(RACE_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS) }
+
+            assertEquals(1, sessionIds.map { patientOf(it) }.toSet().size)
+            assertEquals(1, count("SELECT count(*) FROM patient_identities WHERE value = 'tg-race'"))
+            assertEquals(1, count("SELECT count(*) FROM patients"))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun issue(identity: ExternalIdentity) = assertNotNull(service().challenge(identity))
+
+    private fun count(sql: String): Int = db.getConnection().use { conn ->
+        conn.prepareStatement(sql).use { ps -> ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) } }
+    }
+
+    private companion object {
+        const val CONCURRENT_CONTACTS = 8
+        const val RACE_TIMEOUT_SECONDS = 30L
     }
 
     private fun wrong(code: String): String = code.map { if (it == '9') '0' else it + 1 }.joinToString("")

@@ -349,30 +349,8 @@ CREATE TABLE patient_tokens (                   -- one bearer credential for one
   revoked_at  TIMESTAMPTZ                       -- non-NULL = the token resolves to nothing
 );
 
--- 13-migrate-global-patients.sql  (issue #34: one system patient id per person; GLOBAL rows, no clinic_id — requirements § 2.1)
-CREATE TABLE patients (                         -- the person, the same at every clinic
-  id          BIGSERIAL PRIMARY KEY,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TABLE patient_identities (               -- one way the platform recognises a patient
-  id          BIGSERIAL PRIMARY KEY,
-  patient_id  BIGINT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  kind        TEXT NOT NULL,                    -- a value of core's `IdentityKind`: TELEGRAM | WHATSAPP | EMAIL | PATIENT_ACCOUNT
-  value       TEXT NOT NULL,                    -- messenger user id, patient_accounts id, or for EMAIL the keyed digest of the normalised address
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (kind, value)                          -- one identity belongs to at most one patient
-);
-CREATE TABLE identity_proofs (                  -- one-time challenges: a person shows they control an identity
-  id          BIGSERIAL PRIMARY KEY,
-  kind        TEXT NOT NULL,
-  value       TEXT NOT NULL,                    -- as in patient_identities
-  code_hash   TEXT NOT NULL,                    -- SHA-256 hex of the code; the code goes to the identity, never back to the claimant
-  attempts    INT NOT NULL DEFAULT 0,           -- spent after 5 attempts
-  expires_at  TIMESTAMPTZ NOT NULL,             -- 10 minutes after issue
-  consumed_at TIMESTAMPTZ,                      -- non-NULL = spent by its one success
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-ALTER TABLE sessions ADD COLUMN patient_id BIGINT REFERENCES patients(id);  -- NULL only once anonymized (erasure detaches)
+-- 13-migrate-global-patients.sql  (issue #34): the GLOBAL rows `patients`, `patient_identities` and `identity_proofs`
+-- (no clinic_id, requirements § 2.1) and `sessions.patient_id`. The migration file is their schema; it is not copied here.
 ```
 
 A session is the patient's whose identity is `(platform, platform_user_id)`. `SessionRepo.insertActive` resolves that identity in the session's own transaction and, when nobody holds it, creates a patient holding it (a first contact); creating a patient account does the same for the account. A booking is the patient's through its session. A further identity joins an existing patient only through `PatientRepo.addIdentity`, which takes a `ProvenIdentity` that only `IdentityProofService.verify` mints, and an identity another patient holds is never moved. `PatientAccountRepo.createAccountFor` makes a clinic's account for the patient behind a proven identity, so that signing in to the app (issue #35) joins the person's existing patient. Migration 13 backfilled one patient per identity already seen: the same messenger id at two clinics became one patient, and every existing account became a patient of its own.
@@ -381,9 +359,10 @@ PII columns flagged for application-layer AES-256-GCM encryption (per § 2.5 of 
 - `clinics.config` — the API key hash field within the JSONB (other config is non-PII)
 - `sessions.history` — every `user_text_encrypted` JSONB field within
 - `sessions.platform_user_id` — Telegram user IDs are PII in the EU sense
+- `patient_identities.value` and `identity_proofs.value` for the messenger kinds — the same Telegram and WhatsApp ids as `sessions.platform_user_id`, looked up by equality the same way. An `EMAIL` value is already a keyed digest (`PiiCipher.blindIndex`), never the address
 - `bookings.external_appointment_id` if an external vendor uses a national ID as the key (config-dependent; NULL for the internal source)
 
-Not encrypted but hashed: `clinic_users.password_hash` is bcrypt (a one-way hash, not reversible encryption — never store or log the plaintext). `patient_tokens.token_hash` is SHA-256: a patient token is 256 random bits, not a human-chosen secret, so a fast hash is enough and keeps the lookup one indexed read. The token is never stored or logged.
+Not encrypted but hashed: `clinic_users.password_hash` is bcrypt (a one-way hash, not reversible encryption — never store or log the plaintext). `patient_tokens.token_hash` is SHA-256: a patient token is 256 random bits, not a human-chosen secret, so a fast hash is enough and keeps the lookup one indexed read. The token is never stored or logged. `identity_proofs.code_hash` is keyed (`PiiCipher.blindIndex`): a proof code is six digits, so an unkeyed hash of it is recovered by hashing every code.
 
 ### 2.2 Algorithm tree JSON schema
 
@@ -603,7 +582,7 @@ Not in M2 — booking is internal (§ 3.4). The HL7v2 wire profiles (SIU^S12 boo
 - Routes resolve `clinic_id` at the route boundary (`/api/v1/clinics/{slug}/...`) by looking up the slug → `clinic_id` and validating the caller's API key against the clinic's hashed key. The resolved `clinic_id` is passed down as an explicit function parameter, never via a `ThreadLocal` or coroutine `Context` value.
 - Integration test: a clinic-A admin call to `/api/v1/clinics/clinic-b/...` returns 403, not 404 (don't leak existence).
 - **The one exception to the first bullet is a lookup by patient token** (`PatientAccountRepo.findLiveByHash`, `revokeByHash`, `insertToken`). They take no `clinic_id` because the token is what names the clinic: nothing is known about the caller until it resolves. The clinic comes back from the lookup (`patient_tokens.account_id → patient_accounts.clinic_id`, stored nowhere else), and ingress compares it with the `{slug}` it resolved before it opens or reads a session (§ 3.2; `PatientIdentityRoutesTest`). Revoking needs no clinic either: presenting the token is the authority to revoke it.
-- **The other exception is the global patient** (issue #34, requirements § 2.1): `PatientRepo`, `IdentityProofRepo` and `SessionRepo.insertActive`'s identity resolution read and write `patients`, `patient_identities` and `identity_proofs`, which have no `clinic_id`. None of them is reachable from a clinic-facing route, and no clinic-facing response carries a patient id or an identity. What a patient did at a clinic is read through that clinic's rows, by `clinic_id` first as everywhere else (`SessionRepo.listForPatient`, `BookingRepo.listForPatient`; `GlobalPatientIT`).
+- **The other exception is the global patient** (issue #34, requirements § 2.1): `PatientRepo`, `IdentityProofRepo` and the identity resolution inside `SessionRepo.insertActive` and `PatientAccountRepo.createAccount` read and write `patients`, `patient_identities` and `identity_proofs`, which have no `clinic_id`. The request path reaches these rows in one way: a first contact on ingress, or a patient token issued for a new account, resolves its own identity to a patient id, which stamps the new session or account and is never returned. No clinic-facing route calls `PatientRepo` or `IdentityProofRepo`, and no clinic-facing response carries a patient id or an identity. `SessionRepo.anonymize` also removes an erased messenger id from these rows once no session carries it. What a patient did at a clinic is read through that clinic's rows, by `clinic_id` first as everywhere else (`SessionRepo.listForPatient`, `BookingRepo.listForPatient`; `GlobalPatientIT`).
 
 ### 4.5 Reminder scheduler
 

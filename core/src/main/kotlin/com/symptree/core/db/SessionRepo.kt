@@ -328,8 +328,13 @@ class SessionRepo(private val database: PostgresDatabase) {
      *  - each `history` turn has its `user_text_encrypted` (and any free-text) key
      *    stripped, so no decryptable PII remains.
      *
-     * The session is also detached from its patient (issue #34), so nothing
-     * links the erased row back to the person's identities.
+     * The session is also detached from its patient (issue #34). Where no other
+     * session still carries the same messenger id, the erased id leaves the
+     * global identity rows too: its `patient_identities` row and any challenge
+     * for it are deleted, and a patient left with no identity and no session is
+     * deleted with them. A messenger id another session still carries stays,
+     * since that session's own row holds it anyway; a patient account id is not
+     * PII and stays with its account.
      *
      * The placeholder embeds the row id so two anonymized sessions in the same
      * `(platform, clinic)` never collide on the `sessions_active_unique` partial
@@ -338,28 +343,43 @@ class SessionRepo(private val database: PostgresDatabase) {
      * Returns the number of rows affected (1 on success, 0 if the id is foreign /
      * absent — the route already enforced tenancy via the WHERE clinic_id guard).
      */
-    fun anonymize(clinicId: Long, sessionId: Long): Int {
-        database.getConnection().use { conn ->
-            val sql = """
-                UPDATE sessions SET
-                    platform_user_id = 'anonymized-' || id,
-                    patient_id = NULL,
-                    history = COALESCE(
-                        (
-                            SELECT jsonb_agg(turn - 'user_text_encrypted')
-                            FROM jsonb_array_elements(history) AS turn
-                        ),
-                        '[]'::jsonb
-                    ),
-                    updated_at = NOW()
-                WHERE id = ? AND clinic_id = ?
-            """.trimIndent()
-            conn.prepareStatement(sql).use { ps ->
-                ps.setLong(1, sessionId)
-                ps.setLong(2, clinicId)
-                return ps.executeUpdate()
+    fun anonymize(clinicId: Long, sessionId: Long): Int = database.inTransaction { conn ->
+        val before = conn.prepareStatement(
+            "SELECT platform, platform_user_id, patient_id FROM sessions " +
+                "WHERE id = ? AND clinic_id = ? FOR UPDATE",
+        ).use { ps ->
+            ps.setLong(1, sessionId)
+            ps.setLong(2, clinicId)
+            ps.executeQuery().use { rs ->
+                if (!rs.next()) return@inTransaction 0
+                ErasedIdentity(
+                    kind = rs.getString("platform").uppercase(),
+                    value = rs.getString("platform_user_id"),
+                    patientId = rs.getLong("patient_id").let { if (rs.wasNull()) null else it },
+                )
             }
         }
+        val sql = """
+            UPDATE sessions SET
+                platform_user_id = 'anonymized-' || id,
+                patient_id = NULL,
+                history = COALESCE(
+                    (
+                        SELECT jsonb_agg(turn - 'user_text_encrypted')
+                        FROM jsonb_array_elements(history) AS turn
+                    ),
+                    '[]'::jsonb
+                ),
+                updated_at = NOW()
+            WHERE id = ? AND clinic_id = ?
+        """.trimIndent()
+        val changed = conn.prepareStatement(sql).use { ps ->
+            ps.setLong(1, sessionId)
+            ps.setLong(2, clinicId)
+            ps.executeUpdate()
+        }
+        conn.forgetErasedIdentity(before)
+        changed
     }
 
     fun updateStateAndAppendTurn(

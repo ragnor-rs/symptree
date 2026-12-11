@@ -5,7 +5,6 @@ import com.symptree.core.db.ExternalIdentity
 import com.symptree.core.db.IdentityProofRepo
 import com.symptree.core.db.ProvenIdentity
 import com.symptree.core.model.IdentityKind
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
@@ -29,9 +28,9 @@ data class IssuedProof(
  * expired, reused or over-tried code — returns nothing, so it adds nothing and
  * moves nothing.
  *
- * Only the code's digest is stored. A challenge is good for [ttl] and for
+ * Only the code's keyed digest is stored. A challenge is good for [ttl] and for
  * [maxAttempts] wrong codes, whichever ends first, and is spent by its first
- * success.
+ * success; no more than [maxLive] are live for one identity at a time.
  */
 class IdentityProofService(
     private val proofs: IdentityProofRepo,
@@ -40,6 +39,7 @@ class IdentityProofService(
     private val random: SecureRandom = SecureRandom(),
     private val ttl: Duration = DEFAULT_TTL,
     private val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
+    private val maxLive: Int = DEFAULT_MAX_LIVE,
 ) {
 
     /** The identity as stored for [kind] and the [raw] value a person gave: an email becomes its digest. */
@@ -51,10 +51,16 @@ class IdentityProofService(
         },
     )
 
-    /** Mint a code for [identity]. The caller delivers it to the identity and to no one else. */
-    fun challenge(identity: ExternalIdentity): IssuedProof {
+    /**
+     * Mint a code for [identity]. The caller delivers it to the identity and to
+     * no one else. Returns `null`, minting nothing, while [maxLive] challenges
+     * for the same identity are already live: guesses are capped per identity
+     * and not only per challenge, and the identity is not flooded with codes.
+     */
+    fun challenge(identity: ExternalIdentity): IssuedProof? {
         val code = (0 until CODE_DIGITS).joinToString("") { random.nextInt(DECIMAL).toString() }
-        val proofId = proofs.insert(identity, hash(code), clock.instant().plus(ttl))
+        val now = clock.instant()
+        val proofId = proofs.insertUnlessLive(identity, hash(code), now, now.plus(ttl), maxLive) ?: return null
         return IssuedProof(proofId = proofId, code = code)
     }
 
@@ -62,14 +68,14 @@ class IdentityProofService(
     fun verify(proofId: Long, code: String): ProvenIdentity? =
         proofs.consume(proofId, hash(code.trim()), clock.instant(), maxAttempts)?.let(::ProvenIdentity)
 
-    private fun hash(code: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(code.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+    /** Keyed, so a reader of `identity_proofs` cannot recover a code by trying every one of them. */
+    private fun hash(code: String): String = piiCipher.blindIndex("$CODE_LABEL$code")
 
     companion object {
         val DEFAULT_TTL: Duration = Duration.ofMinutes(10)
         const val DEFAULT_MAX_ATTEMPTS = 5
+        const val DEFAULT_MAX_LIVE = 3
+        private const val CODE_LABEL = "identity-proof:"
         private const val CODE_DIGITS = 6
         private const val DECIMAL = 10
     }
