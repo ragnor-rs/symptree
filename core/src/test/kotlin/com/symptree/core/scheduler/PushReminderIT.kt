@@ -94,9 +94,19 @@ class PushReminderIT {
             clinicZone = "Asia/Almaty",
         )
 
-    private fun appPatientSession(): Pair<Long, Long> {
-        val accountId = requireNotNull(patientTokens.issue(clinicId)).accountId
-        return accountId to sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", accountId.toString(), "kk")
+    /** An app patient signed in with one patient token: the account, its session, and the token. */
+    private data class AppPatient(val accountId: Long, val sessionId: Long, val token: String)
+
+    private fun appPatientSession(): AppPatient {
+        val issued = requireNotNull(patientTokens.issue(clinicId))
+        val session = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", issued.accountId.toString(), "kk")
+        return AppPatient(issued.accountId, session, issued.token)
+    }
+
+    /** Registers [device] the way the app does: under the patient token it signed in with. */
+    private fun registerDevice(patient: AppPatient, device: DeviceToken) {
+        val tokenId = requireNotNull(patientTokens.resolve(patient.token)).tokenId
+        deviceTokens.register(clinicId, patient.accountId, tokenId, device)
     }
 
     private fun scheduler(messaging: ReminderDispatcher, transports: Map<PushProvider, PushTransport>) =
@@ -109,10 +119,11 @@ class PushReminderIT {
 
     @Test
     fun `an app patient's reminder goes to their devices and a bot patient's to their chat`() {
-        val (accountId, appSession) = appPatientSession()
+        val patient = appPatientSession()
+        val appSession = patient.sessionId
         val bookingId = insertBooking(appSession)
-        deviceTokens.register(clinicId, accountId, DeviceToken(PushProvider.FCM, "kz.app", "android-1"))
-        deviceTokens.register(clinicId, accountId, DeviceToken(PushProvider.APNS, "kz.app", "iphone-1"))
+        registerDevice(patient, DeviceToken(PushProvider.FCM, "kz.app", "android-1"))
+        registerDevice(patient, DeviceToken(PushProvider.APNS, "kz.app", "iphone-1"))
         val botSession = sessionRepo.insertActive(clinicId, "TELEGRAM", "tg-9", "ru")
         insertBooking(botSession)
         val appReminder = scheduleReminder(appSession)
@@ -133,7 +144,7 @@ class PushReminderIT {
 
     @Test
     fun `an account with no device, such as the MCP gateway's, reaches nobody`() {
-        val (_, session) = appPatientSession()
+        val session = appPatientSession().sessionId
         insertBooking(session)
         val reminder = scheduleReminder(session)
         val messaging = RecordingMessaging()
@@ -147,10 +158,28 @@ class PushReminderIT {
     }
 
     @Test
+    fun `a device whose app signed out is not reached`() {
+        val patient = appPatientSession()
+        insertBooking(patient.sessionId)
+        registerDevice(patient, DeviceToken(PushProvider.FCM, "kz.app", "signed-out-phone"))
+        val signedIn = requireNotNull(patientTokens.issue(clinicId, patient.accountId))
+        registerDevice(patient.copy(token = signedIn.token), DeviceToken(PushProvider.FCM, "kz.app", "tablet"))
+        patientTokens.revoke(patient.token)
+        scheduleReminder(patient.sessionId)
+        val fcm = RecordingTransport()
+
+        runBlocking { scheduler(RecordingMessaging(), mapOf(PushProvider.FCM to fcm)).pollOnce() }
+
+        assertEquals(listOf("tablet"), fcm.sent.map { it.first.token })
+    }
+
+    @Test
     fun `a reminder of a cancelled booking is not pushed`() {
-        val (accountId, session) = appPatientSession()
+        val patient = appPatientSession()
+        val session = patient.sessionId
+        val accountId = patient.accountId
         insertBooking(session, status = "cancelled")
-        deviceTokens.register(clinicId, accountId, DeviceToken(PushProvider.FCM, "kz.app", "android-1"))
+        registerDevice(patient, DeviceToken(PushProvider.FCM, "kz.app", "android-1"))
         scheduleReminder(session)
         val fcm = RecordingTransport()
 
@@ -161,9 +190,11 @@ class PushReminderIT {
 
     @Test
     fun `a token the provider reports dead is removed`() {
-        val (accountId, session) = appPatientSession()
+        val patient = appPatientSession()
+        val session = patient.sessionId
+        val accountId = patient.accountId
         insertBooking(session)
-        deviceTokens.register(clinicId, accountId, DeviceToken(PushProvider.FCM, "kz.app", "uninstalled"))
+        registerDevice(patient, DeviceToken(PushProvider.FCM, "kz.app", "uninstalled"))
         scheduleReminder(session)
 
         runBlocking {
@@ -176,9 +207,11 @@ class PushReminderIT {
 
     @Test
     fun `a device whose provider is not configured marks the reminder failed`() {
-        val (accountId, session) = appPatientSession()
+        val patient = appPatientSession()
+        val session = patient.sessionId
+        val accountId = patient.accountId
         insertBooking(session)
-        deviceTokens.register(clinicId, accountId, DeviceToken(PushProvider.APNS, "kz.app", "iphone-1"))
+        registerDevice(patient, DeviceToken(PushProvider.APNS, "kz.app", "iphone-1"))
         val reminder = scheduleReminder(session)
 
         runBlocking { scheduler(RecordingMessaging(), emptyMap()).pollOnce() }

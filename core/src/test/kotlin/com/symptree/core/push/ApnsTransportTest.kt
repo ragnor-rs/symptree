@@ -83,6 +83,13 @@ class ApnsTransportTest {
     }
 
     @Test
+    fun `a token for another app reads as a dead token`() {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"reason":"DeviceTokenNotForTopic"}"""))
+
+        assertEquals(PushResult.TOKEN_GONE, runBlocking { transport().send(device, payload) })
+    }
+
+    @Test
     fun `any other failure throws`() {
         server.enqueue(MockResponse().setResponseCode(400).setBody("""{"reason":"TopicDisallowed"}"""))
 

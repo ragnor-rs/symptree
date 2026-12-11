@@ -51,14 +51,26 @@ private const val PATIENT_BEARER_PREFIX = "Bearer "
 private const val MAX_DEVICE_FIELD_LENGTH = 4096
 
 /**
+ * The characters an FCM token (`[A-Za-z0-9_:-]`) or an APNs token (hex) is made of.
+ * The token goes into the APNs request path, so nothing that could change the URL
+ * is accepted.
+ */
+private val DEVICE_TOKEN_CHARS = Regex("[A-Za-z0-9_:-]+")
+
+/** A bundle or package id. It goes into the `apns-topic` header, so nothing else is accepted. */
+private val APP_ID_CHARS = Regex("[A-Za-z0-9._-]+")
+
+/**
  * FR-TT7WZ2 (issue #21) — what the patient app calls about its own patient,
  * authenticated by the patient token alone in `Authorization: Bearer`. A token
  * that is unknown or revoked gets 401 `patient_token_invalid`; a token of another
  * clinic gets 403 `patient_token_forbidden`.
  *
  *  - `POST /api/v1/clinics/{slug}/patient/device-tokens` `{provider, app_id, token}`
- *    → 204. Registers an FCM or APNs token for the token's account; reminders of
- *    that account's bookings go out to it as push.
+ *    → 204. Registers an FCM or APNs token for the token's account, bound to the
+ *    patient token presented; reminders of that account's bookings go out to it
+ *    as push until that patient token is revoked. A device token already
+ *    registered moves to this account.
  *  - `POST /api/v1/clinics/{slug}/patient/device-tokens/remove` `{provider, token}`
  *    → 204, whether or not it was registered.
  *  - `GET /api/v1/clinics/{slug}/patient/bookings/{id}` → 200 with the booking's
@@ -75,11 +87,18 @@ fun Route.patientAppRoutes(
         val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
         val request = call.receiveOrRefuse<RegisterDeviceRequest>() ?: return@post
         val provider = PushProvider.fromWire(request.provider)
-        if (provider == null || !validField(request.token) || !validField(request.appId)) {
+        if (provider == null || !validField(request.token, DEVICE_TOKEN_CHARS) ||
+            !validField(request.appId, APP_ID_CHARS)
+        ) {
             call.respond(HttpStatusCode.BadRequest, PatientAppErrorResponse("invalid_body"))
             return@post
         }
-        deviceTokens.register(patient.clinicId, patient.accountId, DeviceToken(provider, request.appId, request.token))
+        deviceTokens.register(
+            patient.clinicId,
+            patient.accountId,
+            patient.tokenId,
+            DeviceToken(provider, request.appId, request.token),
+        )
         call.respond(HttpStatusCode.NoContent)
     }
 
@@ -87,7 +106,7 @@ fun Route.patientAppRoutes(
         val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
         val request = call.receiveOrRefuse<RemoveDeviceRequest>() ?: return@post
         val provider = PushProvider.fromWire(request.provider)
-        if (provider == null || !validField(request.token)) {
+        if (provider == null || !validField(request.token, DEVICE_TOKEN_CHARS)) {
             call.respond(HttpStatusCode.BadRequest, PatientAppErrorResponse("invalid_body"))
             return@post
         }
@@ -117,7 +136,8 @@ fun Route.patientAppRoutes(
     }
 }
 
-private fun validField(value: String): Boolean = value.isNotBlank() && value.length <= MAX_DEVICE_FIELD_LENGTH
+private fun validField(value: String, chars: Regex): Boolean =
+    value.length <= MAX_DEVICE_FIELD_LENGTH && chars.matches(value)
 
 /**
  * The `{slug}` clinic and the patient its bearer token stands for, or `null`

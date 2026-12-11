@@ -13,6 +13,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.PrivateKey
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 /** An APNs token-auth signing key (`.p8`) and the ids Apple issued with it. */
@@ -29,14 +30,19 @@ data class ApnsCredentials(
  * `loc-key`, so iOS shows the app's own wording for it; the kind is the
  * semantic token, not a key `core` owns.
  *
- * 410, or 400 `BadDeviceToken`, means the token is dead → [PushResult.TOKEN_GONE].
- * Any other non-2xx throws, so the scheduler marks the reminder `failed`.
+ * 410, or 400 `BadDeviceToken` / `DeviceTokenNotForTopic`, means the token is
+ * dead for this app → [PushResult.TOKEN_GONE]. Any other non-2xx throws, so the
+ * scheduler marks the reminder `failed`. Every call is bounded by a timeout, so
+ * a provider that stops answering cannot stall the scheduler.
  */
 class ApnsTransport(
     private val credentials: ApnsCredentials,
     private val clock: Clock = Clock.systemUTC(),
     private val baseUrl: String = PRODUCTION_URL,
-    private val httpClient: HttpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_2).build(),
+    private val httpClient: HttpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_2)
+        .connectTimeout(CONNECT_TIMEOUT)
+        .build(),
 ) : PushTransport {
 
     private val key: PrivateKey = ProviderJwt.privateKeyFromPem(credentials.privateKeyPem, "EC")
@@ -47,6 +53,7 @@ class ApnsTransport(
     override suspend fun send(device: DeviceToken, payload: PushPayload): PushResult {
         val request = HttpRequest.newBuilder()
             .uri(URI.create("$baseUrl/3/device/${device.token}"))
+            .timeout(REQUEST_TIMEOUT)
             .header("authorization", "bearer ${providerToken()}")
             .header("apns-topic", device.appId)
             .header("apns-push-type", "alert")
@@ -61,7 +68,8 @@ class ApnsTransport(
         return when {
             status in HTTP_OK_RANGE -> PushResult.DELIVERED
             status == HTTP_GONE -> PushResult.TOKEN_GONE
-            status == HTTP_BAD_REQUEST && response.body().contains("BadDeviceToken") -> PushResult.TOKEN_GONE
+            status == HTTP_BAD_REQUEST && DEAD_TOKEN_REASONS.any { response.body().contains(it) } ->
+                PushResult.TOKEN_GONE
             else -> throw PushSendException("APNs send failed: HTTP $status")
         }
     }
@@ -96,6 +104,11 @@ class ApnsTransport(
         const val HTTP_BAD_REQUEST = 400
         const val HTTP_GONE = 410
         val HTTP_OK_RANGE = 200..299
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
+        val REQUEST_TIMEOUT: Duration = Duration.ofSeconds(20)
+
+        /** The 400 reasons that mean the token will never work for this app. */
+        val DEAD_TOKEN_REASONS = listOf("BadDeviceToken", "DeviceTokenNotForTopic")
 
         /** The APNs request body: the `aps` envelope and the payload's data, nothing else. */
         fun body(payload: PushPayload): JsonObject = buildJsonObject {

@@ -165,13 +165,48 @@ class PatientAppRoutesTest {
     }
 
     @Test
+    fun `a token or app id that could change the provider's URL or headers is refused`() = testApplication {
+        installApp()
+        val patient = issue(clinic.id)
+        val path = "/api/v1/clinics/app-clinic/patient/device-tokens"
+
+        for (body in listOf(
+            """{"provider":"apns","app_id":"kz.app","token":"abc/../../x"}""",
+            """{"provider":"apns","app_id":"kz.app","token":"abc?x=1"}""",
+            """{"provider":"apns","app_id":"kz.app\r\nx-evil: 1","token":"abc"}""",
+        )) {
+            assertEquals(HttpStatusCode.BadRequest, postJson(path, patient.token, body).status, body)
+        }
+        assertEquals(emptyList(), deviceTokens.listForAccount(clinic.id, patient.accountId))
+    }
+
+    @Test
+    fun `a device token registered by a second account moves to it`() = testApplication {
+        installApp()
+        val first = issue(clinic.id)
+        val second = issue(clinic.id)
+        val path = "/api/v1/clinics/app-clinic/patient/device-tokens"
+        val body = """{"provider":"fcm","app_id":"kz.app","token":"shared-phone"}"""
+
+        postJson(path, first.token, body)
+        postJson(path, second.token, body)
+
+        assertEquals(emptyList(), deviceTokens.listForAccount(clinic.id, first.accountId))
+        assertEquals(
+            listOf(DeviceToken(PushProvider.FCM, "kz.app", "shared-phone")),
+            deviceTokens.listForAccount(clinic.id, second.accountId),
+        )
+    }
+
+    @Test
     fun `a patient removing another patient's token removes nothing`() = testApplication {
         installApp()
         val owner = issue(clinic.id)
         val other = issue(clinic.id)
-        deviceTokens.register(clinic.id, owner.accountId, DeviceToken(PushProvider.FCM, "kz.app", "t-1"))
+        val path = "/api/v1/clinics/app-clinic/patient/device-tokens"
+        postJson(path, owner.token, """{"provider":"fcm","app_id":"kz.app","token":"t-1"}""")
 
-        postJson("/api/v1/clinics/app-clinic/patient/device-tokens/remove", other.token, """{"provider":"fcm","token":"t-1"}""")
+        postJson("$path/remove", other.token, """{"provider":"fcm","token":"t-1"}""")
 
         assertEquals(1, deviceTokens.listForAccount(clinic.id, owner.accountId).size)
     }

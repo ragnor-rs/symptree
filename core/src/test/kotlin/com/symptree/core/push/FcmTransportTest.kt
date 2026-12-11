@@ -108,11 +108,43 @@ class FcmTransportTest {
     }
 
     @Test
-    fun `a 404 reads as a dead token`() {
+    fun `a 404 UNREGISTERED reads as a dead token`() {
+        enqueueAccessToken()
+        server.enqueue(
+            MockResponse().setResponseCode(404)
+                .setBody("""{"error":{"status":"NOT_FOUND","details":[{"errorCode":"UNREGISTERED"}]}}"""),
+        )
+
+        assertEquals(PushResult.TOKEN_GONE, runBlocking { transport().send(device, payload) })
+    }
+
+    @Test
+    fun `a 400 naming the token invalid reads as a dead token`() {
+        enqueueAccessToken()
+        server.enqueue(
+            MockResponse().setResponseCode(400).setBody(
+                """{"error":{"status":"INVALID_ARGUMENT","message":"The registration token is not a valid FCM registration token"}}""",
+            ),
+        )
+
+        assertEquals(PushResult.TOKEN_GONE, runBlocking { transport().send(device, payload) })
+    }
+
+    @Test
+    fun `a 404 for any other reason throws and keeps the token`() {
         enqueueAccessToken()
         server.enqueue(MockResponse().setResponseCode(404).setBody("""{"error":{"status":"NOT_FOUND"}}"""))
 
-        assertEquals(PushResult.TOKEN_GONE, runBlocking { transport().send(device, payload) })
+        assertFailsWith<PushSendException> { runBlocking { transport().send(device, payload) } }
+    }
+
+    @Test
+    fun `a malformed service-account file is refused without quoting it`() {
+        val secret = "-----BEGIN PRIVATE KEY-----SECRETKEYMATERIAL"
+        val error = assertFailsWith<IllegalArgumentException> {
+            FcmCredentials.fromServiceAccountJson("""{"private_key":"$secret" "project_id":}""")
+        }
+        assertTrue("SECRETKEYMATERIAL" !in error.message.orEmpty(), "the error quotes the key: ${error.message}")
     }
 
     @Test

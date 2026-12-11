@@ -18,6 +18,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.security.PrivateKey
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 /** A Google service account, as its JSON key file states it. */
@@ -30,9 +31,14 @@ data class FcmCredentials(
     companion object {
         const val DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
-        /** Reads the fields FCM needs out of a service-account JSON key file's content. */
+        /**
+         * Reads the fields FCM needs out of a service-account JSON key file's
+         * content. A file that is not JSON is refused with no excerpt of it: the
+         * parser's own message quotes the input, which here holds a private key.
+         */
         fun fromServiceAccountJson(json: String): FcmCredentials {
-            val obj = Json.parseToJsonElement(json).jsonObject
+            val obj = runCatching { Json.parseToJsonElement(json).jsonObject }
+                .getOrElse { throw IllegalArgumentException("FCM service account JSON is not a JSON object") }
             fun field(name: String) = requireNotNull(obj[name]?.jsonPrimitive?.content) {
                 "FCM service account JSON has no `$name`"
             }
@@ -52,14 +58,15 @@ data class FcmCredentials(
  * language from `kind`. Authenticates with an OAuth access token exchanged for
  * a service-account JWT, cached until a minute before it expires.
  *
- * A 404 (`UNREGISTERED`) means the token is dead → [PushResult.TOKEN_GONE].
- * Any other non-2xx throws, so the scheduler marks the reminder `failed`.
+ * A dead token ([tokenGone]) → [PushResult.TOKEN_GONE]. Any other non-2xx
+ * throws, so the scheduler marks the reminder `failed`. Every call is bounded by
+ * a timeout, so a provider that stops answering cannot stall the scheduler.
  */
 class FcmTransport(
     private val credentials: FcmCredentials,
     private val clock: Clock = Clock.systemUTC(),
     private val baseUrl: String = "https://fcm.googleapis.com",
-    private val httpClient: HttpClient = HttpClient.newHttpClient(),
+    private val httpClient: HttpClient = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build(),
 ) : PushTransport {
 
     private val key: PrivateKey = ProviderJwt.privateKeyFromPem(credentials.privateKeyPem, "RSA")
@@ -73,6 +80,7 @@ class FcmTransport(
         }
         val request = HttpRequest.newBuilder()
             .uri(URI.create("$baseUrl/v1/projects/${credentials.projectId}/messages:send"))
+            .timeout(REQUEST_TIMEOUT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer ${accessToken()}")
             .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
@@ -80,10 +88,11 @@ class FcmTransport(
         val response = withContext(Dispatchers.IO) {
             httpClient.send(request, HttpResponse.BodyHandlers.ofString())
         }
-        return when (response.statusCode()) {
-            in HTTP_OK_RANGE -> PushResult.DELIVERED
-            HTTP_NOT_FOUND -> PushResult.TOKEN_GONE
-            else -> throw PushSendException("FCM send failed: HTTP ${response.statusCode()}")
+        val status = response.statusCode()
+        return when {
+            status in HTTP_OK_RANGE -> PushResult.DELIVERED
+            tokenGone(status, response.body()) -> PushResult.TOKEN_GONE
+            else -> throw PushSendException("FCM send failed: HTTP $status")
         }
     }
 
@@ -106,6 +115,7 @@ class FcmTransport(
             "&assertion=" + URLEncoder.encode(assertion, Charsets.UTF_8)
         val request = HttpRequest.newBuilder()
             .uri(URI.create(credentials.tokenUri))
+            .timeout(REQUEST_TIMEOUT)
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(form))
             .build()
@@ -127,8 +137,23 @@ class FcmTransport(
         const val GRANT_TYPE = "urn:ietf:params:oauth:grant-type:jwt-bearer"
         const val ASSERTION_TTL_SECONDS = 3600L
         const val REFRESH_MARGIN_SECONDS = 60L
+        const val HTTP_BAD_REQUEST = 400
         const val HTTP_NOT_FOUND = 404
         val HTTP_OK_RANGE = 200..299
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(10)
+        val REQUEST_TIMEOUT: Duration = Duration.ofSeconds(20)
+
+        /**
+         * Whether FCM said the token itself is dead: 404 `UNREGISTERED` (the app was
+         * uninstalled or the token expired), or 400 naming the registration token as
+         * invalid. A 404 or 400 for any other reason — a wrong project, a bad
+         * request — is a failure, and no token is removed for it.
+         */
+        fun tokenGone(status: Int, body: String): Boolean = when (status) {
+            HTTP_NOT_FOUND -> body.contains("UNREGISTERED")
+            HTTP_BAD_REQUEST -> body.contains("not a valid FCM registration token")
+            else -> false
+        }
 
         /** The `message` object of an FCM v1 send: the token and the payload's data, nothing else. */
         fun message(device: DeviceToken, payload: PushPayload): JsonObject = buildJsonObject {
