@@ -13,16 +13,16 @@ import kotlin.test.assertNull
 
 /**
  * Issue #34 — everyone who already has a session or a patient account when
- * `13-migrate-global-patients.sql` applies becomes a patient, keeps their
+ * `14-migrate-global-patients.sql` applies becomes a patient, keeps their
  * sessions and bookings, and the same messenger id at two clinics becomes one
  * patient.
  *
- * The schema is built up to migration 12, seeded as production stood, and then
- * 13 is applied on top of the data.
+ * The schema is built up to migration 13, seeded as production stood, and then
+ * 14 is applied on top of the data.
  */
 class GlobalPatientMigrationIT {
 
-    private val migration = "13-migrate-global-patients.sql"
+    private val migration = "14-migrate-global-patients.sql"
     private var clinicA = 0L
     private var clinicB = 0L
 

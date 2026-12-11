@@ -1,4 +1,4 @@
--- 13-migrate-global-patients.sql
+-- 14-migrate-global-patients.sql
 -- Issue #34 — one system patient id per person, across every channel and clinic.
 --
 -- `patients` and `patient_identities` are GLOBAL rows: they carry no clinic_id
@@ -16,7 +16,7 @@
 -- `identity_proofs` holds the one-time challenges by which a person shows they
 -- control an identity before it is added to a patient. Only the code's digest
 -- is stored.
--- Applies on top of 12.
+-- Applies on top of 13.
 
 CREATE TABLE patients (
     id         BIGSERIAL PRIMARY KEY,

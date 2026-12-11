@@ -1,0 +1,15 @@
+{
+    "slug": "demo-clinic",
+    "name": "Demo Clinic",
+    "branding": {
+        "primary_color": "#0A6EBD",
+        "accent_color": "#F2A900",
+        "logo_url": "https://cdn.example.com/demo-clinic/logo.png"
+    },
+    "default_language": "ru",
+    "allowed_languages": [
+        "ru",
+        "kk"
+    ],
+    "timezone": "Asia/Almaty"
+}

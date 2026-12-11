@@ -10,6 +10,7 @@ import com.symptree.core.symptomizer.SessionService
 import com.symptree.core.symptomizer.StepResult
 import com.symptree.core.model.Clinic
 import com.symptree.core.model.Platform
+import com.symptree.core.model.timezone
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -19,8 +20,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 private data class BotIngressErrorResponse(val error: String, val detail: String? = null)
@@ -332,11 +331,8 @@ private fun conclusionBody(node: ConclusionNode, lang: String): ConclusionBodyDt
     )
 }
 
-/** Read the clinic's IANA display timezone from `config.preferences.timezone` (default `UTC`). */
-private fun clinicZone(clinic: Clinic): String =
-    runCatching {
-        clinic.config["preferences"]?.jsonObject?.get("timezone")?.jsonPrimitive?.content
-    }.getOrNull() ?: "UTC"
+/** The clinic's IANA display timezone ([Clinic.timezone]). */
+internal fun clinicZone(clinic: Clinic): String = clinic.timezone
 
 private fun LlmRejectedException.Reason.toWire(): RejectReason = when (this) {
     LlmRejectedException.Reason.OUT_OF_SET -> RejectReason.OUT_OF_SET

@@ -1,6 +1,7 @@
 package com.symptree.core.validation
 
 import com.symptree.core.model.CreateClinicRequest
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -141,5 +142,64 @@ class ClinicConfigValidatorTest {
         }
         val r = req(config = cfg)
         assertEquals(ValidationResult.Ok, ClinicConfigValidator.validate(r))
+    }
+
+    // ---- issue #18: config.branding, served by the public clinic profile ----
+
+    private fun branding(vararg fields: Pair<String, kotlinx.serialization.json.JsonElement>) =
+        buildJsonObject { put("branding", JsonObject(fields.toMap())) }
+
+    @Test
+    fun `complete valid branding passes`() {
+        val cfg = branding(
+            "primary_color" to JsonPrimitive("#0a6ebd"),
+            "accent_color" to JsonPrimitive("#F2A900"),
+            "logo_url" to JsonPrimitive("https://cdn.example.com/logo.png"),
+        )
+        assertEquals(ValidationResult.Ok, ClinicConfigValidator.validate(req(config = cfg)))
+    }
+
+    @Test
+    fun `null and absent branding fields pass`() {
+        val cfg = branding("primary_color" to JsonNull)
+        assertEquals(emptyList(), ClinicConfigValidator.validateBranding(cfg))
+        assertEquals(emptyList(), ClinicConfigValidator.validateBranding(JsonObject(emptyMap())))
+    }
+
+    @Test
+    fun `malformed colour fails`() {
+        for (bad in listOf("0A6EBD", "#0A6EB", "#0A6EBDFF", "red", "#GGGGGG")) {
+            val errors = ClinicConfigValidator.validateBranding(branding("primary_color" to JsonPrimitive(bad)))
+            assertEquals(1, errors.size, "colour '$bad' should be refused, got $errors")
+            assertTrue("primary_color" in errors.single())
+        }
+    }
+
+    @Test
+    fun `colour given as a number fails`() {
+        val errors = ClinicConfigValidator.validateBranding(branding("accent_color" to JsonPrimitive(123456)))
+        assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun `logo url that is not absolute https fails`() {
+        for (bad in listOf("http://cdn.example.com/logo.png", "/logo.png", "javascript:alert(1)", "https://", "not a url")) {
+            val errors = ClinicConfigValidator.validateBranding(branding("logo_url" to JsonPrimitive(bad)))
+            assertEquals(1, errors.size, "logo_url '$bad' should be refused, got $errors")
+        }
+    }
+
+    @Test
+    fun `unknown branding field fails`() {
+        val errors = ClinicConfigValidator.validateBranding(branding("font" to JsonPrimitive("Inter")))
+        assertEquals(1, errors.size)
+        assertTrue("font" in errors.single())
+    }
+
+    @Test
+    fun `branding that is not an object fails the create request`() {
+        val cfg = buildJsonObject { put("branding", JsonPrimitive("#0A6EBD")) }
+        val result = ClinicConfigValidator.validate(req(config = cfg))
+        assertTrue(result is ValidationResult.Invalid, "expected Invalid, got $result")
     }
 }

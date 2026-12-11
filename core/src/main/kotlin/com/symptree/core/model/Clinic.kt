@@ -3,6 +3,7 @@ package com.symptree.core.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Persistent clinic record.
@@ -20,6 +21,17 @@ data class Clinic(
     val config: JsonObject,
     @SerialName("is_active") val isActive: Boolean,
 )
+
+/**
+ * The clinic's IANA zone id from `config.preferences.timezone`: a non-blank
+ * JSON string, else `UTC`. The one reader of that key, so scheduling, the bot's
+ * rendering, the admin settings view and the public profile agree on it.
+ */
+val Clinic.timezone: String
+    get() = ((config["preferences"] as? JsonObject)?.get("timezone") as? JsonPrimitive)
+        ?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() } ?: DEFAULT_CLINIC_TIMEZONE
+
+const val DEFAULT_CLINIC_TIMEZONE = "UTC"
 
 /**
  * Inbound JSON shape for `POST /api/v1/clinics`. Wire field names are

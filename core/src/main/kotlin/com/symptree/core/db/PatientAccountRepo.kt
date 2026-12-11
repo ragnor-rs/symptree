@@ -2,10 +2,15 @@ package com.symptree.core.db
 
 import com.symptree.core.model.IdentityKind
 
-/** The patient a live token stands for: one account, in the one clinic it belongs to. */
+/**
+ * The patient a live token stands for: one account, in the one clinic it belongs
+ * to. [tokenId] is the `patient_tokens` row the caller presented, which a device
+ * registration is bound to (issue #21).
+ */
 data class PatientIdentity(
     val accountId: Long,
     val clinicId: Long,
+    val tokenId: Long = 0L,
 )
 
 /**
@@ -91,14 +96,18 @@ class PatientAccountRepo(private val database: PostgresDatabase) {
     fun findLiveByHash(tokenHash: String): PatientIdentity? {
         database.getConnection().use { conn ->
             conn.prepareStatement(
-                "SELECT a.id, a.clinic_id FROM patient_tokens t " +
+                "SELECT a.id, a.clinic_id, t.id AS token_id FROM patient_tokens t " +
                     "JOIN patient_accounts a ON a.id = t.account_id " +
                     "WHERE t.token_hash = ? AND t.revoked_at IS NULL",
             ).use { ps ->
                 ps.setString(1, tokenHash)
                 ps.executeQuery().use { rs ->
                     return if (rs.next()) {
-                        PatientIdentity(accountId = rs.getLong("id"), clinicId = rs.getLong("clinic_id"))
+                        PatientIdentity(
+                            accountId = rs.getLong("id"),
+                            clinicId = rs.getLong("clinic_id"),
+                            tokenId = rs.getLong("token_id"),
+                        )
                     } else {
                         null
                     }
