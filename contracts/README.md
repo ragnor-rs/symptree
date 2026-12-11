@@ -23,9 +23,17 @@ its default. `core` encodes defaults, so a field at its default is still on the
 wire, as `null` or `[]`; no key is ever omitted. Timestamps are epoch
 milliseconds, and the files use LF line endings (`.gitattributes`).
 
+## `clinic-profile/`
+
+What `GET /api/v1/clinics/{slug}/profile` returns (issue #18), the public
+profile a per-clinic app build configures itself from. One file per shape:
+`branded.json` sets every branding field, `unbranded.json` leaves every one at
+its default (`null`). Same encoding rules as above.
+
 ## Who writes them
 
-`core`'s `IngressContractFixturesTest` encodes a sample of every variant with the
+`core`'s `IngressContractFixturesTest` (and `ClinicProfileContractFixturesTest`
+for `clinic-profile/`) encodes a sample of every variant with the
 server's own serializer and compares it with the committed file. When they
 differ it rewrites the file (and deletes a fixture whose variant is gone) and
 **fails**. The fixtures are never edited by hand:

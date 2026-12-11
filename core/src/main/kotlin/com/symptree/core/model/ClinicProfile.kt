@@ -44,13 +44,9 @@ const val BRANDING_LOGO_URL = "logo_url"
 /** Every key `config.branding` may carry. */
 val BRANDING_FIELDS = setOf(BRANDING_PRIMARY_COLOR, BRANDING_ACCENT_COLOR, BRANDING_LOGO_URL)
 
-private const val DEFAULT_TIMEZONE = "UTC"
-
 /** Projects a clinic onto its public profile. */
 fun Clinic.toPublicProfile(): ClinicProfile {
     val branding = config[BRANDING_KEY] as? JsonObject
-    val timezone = (config["preferences"] as? JsonObject)?.stringField("timezone")
-        ?.takeIf { it.isNotBlank() } ?: DEFAULT_TIMEZONE
     return ClinicProfile(
         slug = slug,
         name = name,
