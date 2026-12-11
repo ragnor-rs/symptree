@@ -217,6 +217,32 @@ class BookingRepo(private val database: PostgresDatabase) {
     }
 
     /**
+     * Issue #34 — the bookings [patientId] made at [clinicId], on every channel,
+     * oldest slot first. A booking belongs to the patient through its session;
+     * both rows must be [clinicId]'s, so another clinic's bookings never appear.
+     */
+    fun listForPatient(clinicId: Long, patientId: Long): List<Booking> {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "SELECT b.id, b.clinic_id, b.session_id, b.source_id, b.external_doctor_id, " +
+                    "b.slot_at, b.slot_end, b.external_appointment_id, b.status " +
+                    "FROM bookings b JOIN sessions s ON s.id = b.session_id " +
+                    "WHERE b.clinic_id = ? AND s.clinic_id = ? AND s.patient_id = ? " +
+                    "ORDER BY b.slot_at ASC, b.id ASC",
+            ).use { ps ->
+                ps.setLong(1, clinicId)
+                ps.setLong(2, clinicId)
+                ps.setLong(3, patientId)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<Booking>()
+                    while (rs.next()) out += rs.toBooking()
+                    return out
+                }
+            }
+        }
+    }
+
+    /**
      * AC-MG7TSR.7 — admin cancel. Flips a `'confirmed'` booking (scoped to
      * [clinicId]) to `'cancelled'` so the internal `EXCLUDE` guard releases the
      * slot, returning the cancelled row's session id, doctor display name and

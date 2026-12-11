@@ -1,5 +1,7 @@
 package com.symptree.core.db
 
+import com.symptree.core.model.IdentityKind
+
 /** The patient a live token stands for: one account, in the one clinic it belongs to. */
 data class PatientIdentity(
     val accountId: Long,
@@ -14,18 +16,50 @@ data class PatientIdentity(
  */
 class PatientAccountRepo(private val database: PostgresDatabase) {
 
-    fun createAccount(clinicId: Long): Long {
-        database.getConnection().use { conn ->
-            conn.prepareStatement(
-                "INSERT INTO patient_accounts (clinic_id) VALUES (?) RETURNING id",
-            ).use { ps ->
-                ps.setLong(1, clinicId)
-                ps.executeQuery().use { rs ->
-                    check(rs.next()) { "INSERT ... RETURNING produced no row" }
-                    return rs.getLong("id")
-                }
+    /**
+     * Create an account in [clinicId]. The account is a first contact (issue #34):
+     * it becomes the one identity of a new patient, in the same transaction.
+     */
+    fun createAccount(clinicId: Long): Long = database.inTransaction { conn ->
+        val accountId = conn.prepareStatement(
+            "INSERT INTO patient_accounts (clinic_id) VALUES (?) RETURNING id",
+        ).use { ps ->
+            ps.setLong(1, clinicId)
+            ps.executeQuery().use { rs ->
+                check(rs.next()) { "INSERT ... RETURNING produced no row" }
+                rs.getLong("id")
             }
         }
+        conn.resolveOrCreatePatient(IdentityKind.PATIENT_ACCOUNT.name, accountId.toString())
+        accountId
+    }
+
+    /**
+     * Create an account in [clinicId] for the person who showed they control
+     * [owner]: the account joins the patient holding that identity, or, when
+     * nobody holds it yet, a new patient holding both. So someone who uses
+     * Telegram and then signs in to the app is one patient in both.
+     */
+    fun createAccountFor(clinicId: Long, owner: ProvenIdentity): Long = database.inTransaction { conn ->
+        val patientId = conn.resolveOrCreatePatient(owner.identity.kind.name, owner.identity.value)
+        val accountId = conn.prepareStatement(
+            "INSERT INTO patient_accounts (clinic_id) VALUES (?) RETURNING id",
+        ).use { ps ->
+            ps.setLong(1, clinicId)
+            ps.executeQuery().use { rs ->
+                check(rs.next()) { "INSERT ... RETURNING produced no row" }
+                rs.getLong("id")
+            }
+        }
+        conn.prepareStatement(
+            "INSERT INTO patient_identities (patient_id, kind, value) VALUES (?, ?, ?)",
+        ).use { ps ->
+            ps.setLong(1, patientId)
+            ps.setString(2, IdentityKind.PATIENT_ACCOUNT.name)
+            ps.setString(3, accountId.toString())
+            ps.executeUpdate()
+        }
+        accountId
     }
 
     /** Whether [accountId] exists and belongs to [clinicId]. */

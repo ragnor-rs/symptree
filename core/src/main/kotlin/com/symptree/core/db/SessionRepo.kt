@@ -42,26 +42,54 @@ class SessionRepo(private val database: PostgresDatabase) {
         const val MAX_PAGE_LIMIT = 200
     }
 
+    /**
+     * Insert a new `'active'` session, stamped with the patient its identity
+     * belongs to (issue #34). The identity is `(platform, platform_user_id)`; when
+     * nobody holds it yet this is a first contact and a patient is created with
+     * that one identity, in the same transaction as the session.
+     */
     fun insertActive(
         clinicId: Long,
         platform: String,
         platformUserId: String,
         language: String,
-    ): Long {
+    ): Long = database.inTransaction { conn ->
+        val patientId = conn.resolveOrCreatePatient(platform.uppercase(), platformUserId)
+        val sql = """
+            INSERT INTO sessions (clinic_id, platform, platform_user_id, language, patient_id)
+            VALUES (?, ?, ?, ?, ?)
+            RETURNING id
+        """.trimIndent()
+        conn.prepareStatement(sql).use { ps ->
+            ps.setLong(1, clinicId)
+            ps.setString(2, platform)
+            ps.setString(3, platformUserId)
+            ps.setString(4, language)
+            ps.setLong(5, patientId)
+            ps.executeQuery().use { rs ->
+                check(rs.next()) { "INSERT ... RETURNING produced no row" }
+                rs.getLong(1)
+            }
+        }
+    }
+
+    /**
+     * Issue #34 — the sessions [patientId] had at [clinicId], on every channel,
+     * oldest first. Clinic-scoped like every tenant read: what the patient did at
+     * another clinic is never in the result.
+     */
+    fun listForPatient(clinicId: Long, patientId: Long): List<SessionSummaryRow> {
         database.getConnection().use { conn ->
-            val sql = """
-                INSERT INTO sessions (clinic_id, platform, platform_user_id, language)
-                VALUES (?, ?, ?, ?)
-                RETURNING id
-            """.trimIndent()
-            conn.prepareStatement(sql).use { ps ->
+            conn.prepareStatement(
+                "SELECT id, clinic_id, platform, platform_user_id, language, status, created_at " +
+                    "FROM sessions WHERE clinic_id = ? AND patient_id = ? ORDER BY id ASC",
+            ).use { ps ->
                 ps.setLong(1, clinicId)
-                ps.setString(2, platform)
-                ps.setString(3, platformUserId)
-                ps.setString(4, language)
+                ps.setLong(2, patientId)
                 ps.executeQuery().use { rs ->
-                    check(rs.next()) { "INSERT ... RETURNING produced no row" }
-                    return rs.getLong(1)
+                    val out = mutableListOf<SessionSummaryRow>()
+                    while (rs.next()) out += rs.toSummaryRow()
+                    return out
                 }
             }
         }
@@ -94,7 +122,7 @@ class SessionRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(
                 "SELECT id, clinic_id, platform, platform_user_id, language, " +
-                    "current_algorithm_id, current_node_id, history, status " +
+                    "current_algorithm_id, current_node_id, history, status, patient_id " +
                     "FROM sessions WHERE id = ? AND clinic_id = ?",
             ).use { ps ->
                 ps.setLong(1, sessionId)
@@ -144,15 +172,7 @@ class SessionRepo(private val database: PostgresDatabase) {
                 ps.executeQuery().use { rs ->
                     val out = mutableListOf<SessionSummaryRow>()
                     while (rs.next()) {
-                        out += SessionSummaryRow(
-                            id = rs.getLong("id"),
-                            clinicId = rs.getLong("clinic_id"),
-                            platform = rs.getString("platform"),
-                            platformUserId = rs.getString("platform_user_id"),
-                            language = rs.getString("language"),
-                            status = rs.getString("status"),
-                            createdAt = rs.getTimestamp("created_at").toInstant(),
-                        )
+                        out += rs.toSummaryRow()
                     }
                     return out
                 }
@@ -164,7 +184,7 @@ class SessionRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(
                 "SELECT id, clinic_id, platform, platform_user_id, language, " +
-                    "current_algorithm_id, current_node_id, history, status " +
+                    "current_algorithm_id, current_node_id, history, status, patient_id " +
                     "FROM sessions WHERE id = ?",
             ).use { ps ->
                 ps.setLong(1, sessionId)
@@ -187,7 +207,7 @@ class SessionRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(
                 "SELECT id, clinic_id, platform, platform_user_id, language, " +
-                    "current_algorithm_id, current_node_id, history, status " +
+                    "current_algorithm_id, current_node_id, history, status, patient_id " +
                     "FROM sessions " +
                     "WHERE clinic_id = ? AND platform = ? AND platform_user_id = ? " +
                     "ORDER BY updated_at DESC LIMIT 1",
@@ -213,7 +233,7 @@ class SessionRepo(private val database: PostgresDatabase) {
         database.getConnection().use { conn ->
             conn.prepareStatement(
                 "SELECT id, clinic_id, platform, platform_user_id, language, " +
-                    "current_algorithm_id, current_node_id, history, status " +
+                    "current_algorithm_id, current_node_id, history, status, patient_id " +
                     "FROM sessions " +
                     "WHERE clinic_id = ? AND platform = ? AND platform_user_id = ? AND status = 'active'",
             ).use { ps ->
@@ -308,6 +328,9 @@ class SessionRepo(private val database: PostgresDatabase) {
      *  - each `history` turn has its `user_text_encrypted` (and any free-text) key
      *    stripped, so no decryptable PII remains.
      *
+     * The session is also detached from its patient (issue #34), so nothing
+     * links the erased row back to the person's identities.
+     *
      * The placeholder embeds the row id so two anonymized sessions in the same
      * `(platform, clinic)` never collide on the `sessions_active_unique` partial
      * index (which still binds any row left in `status = 'active'`).
@@ -320,6 +343,7 @@ class SessionRepo(private val database: PostgresDatabase) {
             val sql = """
                 UPDATE sessions SET
                     platform_user_id = 'anonymized-' || id,
+                    patient_id = NULL,
                     history = COALESCE(
                         (
                             SELECT jsonb_agg(turn - 'user_text_encrypted')
@@ -389,6 +413,17 @@ class SessionRepo(private val database: PostgresDatabase) {
             currentNodeId = currentNodeId,
             history = historyJson,
             status = getString("status"),
+            patientId = getLong("patient_id").let { if (wasNull()) null else it },
         )
     }
+
+    private fun ResultSet.toSummaryRow(): SessionSummaryRow = SessionSummaryRow(
+        id = getLong("id"),
+        clinicId = getLong("clinic_id"),
+        platform = getString("platform"),
+        platformUserId = getString("platform_user_id"),
+        language = getString("language"),
+        status = getString("status"),
+        createdAt = getTimestamp("created_at").toInstant(),
+    )
 }
