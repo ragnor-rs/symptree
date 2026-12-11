@@ -9,9 +9,10 @@ import java.time.Instant
 import kotlin.test.assertEquals
 
 /**
- * AC-QS8646.14 — no reminder is scheduled for a session on a platform with no
- * push. A patient account has no chat, and its id sent to `messaging` would be
- * read as a messenger user id.
+ * AC-QS8646.14 — a reminder of a session on a platform with no push through
+ * `messaging` never reaches `messaging`. A patient account has no chat, and its
+ * id sent there would be read as a messenger user id. Its reminder is scheduled
+ * all the same and goes out as device push (issue #21, `PushReminderIT`).
  */
 class ReminderRepoNoPushIT {
 
@@ -51,7 +52,7 @@ class ReminderRepoNoPushIT {
         }
 
     @Test
-    fun `a messenger session gets its reminder and a patient-account session gets none`() {
+    fun `a patient-account session's reminder is scheduled but never claimed for messaging`() {
         val messenger = sessionRepo.insertActive(clinicId, "TELEGRAM", "tg-1", "ru")
         val account = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", "1", "ru")
 
@@ -59,7 +60,9 @@ class ReminderRepoNoPushIT {
         scheduleFor(account)
 
         assertEquals(1, remindersFor(messenger))
-        assertEquals(0, remindersFor(account))
+        assertEquals(1, remindersFor(account))
+        val claimed = reminderRepo.claimDueBatch(slotAt, limit = 50)
+        assertEquals(listOf("tg-1"), claimed.map { it.payload.platformUserId })
     }
 
     @Test

@@ -332,7 +332,7 @@ private fun conclusionBody(node: ConclusionNode, lang: String): ConclusionBodyDt
 }
 
 /** The clinic's IANA display timezone ([Clinic.timezone]). */
-private fun clinicZone(clinic: Clinic): String = clinic.timezone
+internal fun clinicZone(clinic: Clinic): String = clinic.timezone
 
 private fun LlmRejectedException.Reason.toWire(): RejectReason = when (this) {
     LlmRejectedException.Reason.OUT_OF_SET -> RejectReason.OUT_OF_SET

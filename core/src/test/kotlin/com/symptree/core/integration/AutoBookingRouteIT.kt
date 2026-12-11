@@ -250,7 +250,7 @@ class AutoBookingRouteIT {
     // messenger user whose id is the same string as the patient account's id, in
     // the same clinic, must not receive the booking, its reminders, or anything else.
     @Test
-    fun `a patient-account booking binds to its own session and schedules no reminder`() = testApplication {
+    fun `a patient-account booking binds to its own session and its reminders to that session`() = testApplication {
         seedDoctor("doc-a", "Доктор Иванова")
         installApp()
         val patient = patientTokens.issue(clinicId)!!
@@ -275,12 +275,14 @@ class AutoBookingRouteIT {
         }
         assertEquals(listOf(accountSession), boundTo, "the booking must belong to the patient account's session")
         assertTrue(messengerSession !in boundTo)
-        val reminders = PostgresTestSupport.database().getConnection().use { conn ->
-            conn.prepareStatement("SELECT COUNT(*) FROM reminders").use { ps ->
-                ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+        // Issue #21 — the account's reminders are scheduled for its own session
+        // (they go out as device push), and none for the colliding messenger user.
+        val reminderSessions = PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT DISTINCT session_id FROM reminders").use { ps ->
+                ps.executeQuery().use { rs -> val o = mutableListOf<Long>(); while (rs.next()) o += rs.getLong(1); o }
             }
         }
-        assertEquals(0, reminders, "no reminder may be scheduled for a patient-account booking, for anyone")
+        assertEquals(listOf(accountSession), reminderSessions, "reminders belong to the patient account's session only")
     }
 
     private fun countBookings(): Int =

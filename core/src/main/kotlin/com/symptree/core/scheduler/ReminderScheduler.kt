@@ -1,6 +1,7 @@
 package com.symptree.core.scheduler
 
 import com.symptree.core.db.ReminderRepo
+import com.symptree.core.push.PushReminderDispatcher
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -44,16 +45,18 @@ interface ReminderDispatcher {
 }
 
 /**
- * Polls the `reminders` table for due `pending` rows, dispatches each via the
- * [ReminderDispatcher], and marks it `sent`. Concurrency-safe via
- * `FOR UPDATE SKIP LOCKED`.
+ * Polls the `reminders` table for due `pending` rows, dispatches each, and marks
+ * it `sent`. Concurrency-safe via `FOR UPDATE SKIP LOCKED`.
  *
- * Stubbed for AC-W03362.1 compile; fleshed out in AC-W03362.8/.11.
+ * Two channels, each claiming its own rows: a messenger session's reminder goes
+ * to `messaging` through the [dispatcher], and a patient account's goes to the
+ * account's devices through the [pushDispatcher] (issue #21).
  */
 class ReminderScheduler(
     private val reminderRepo: ReminderRepo,
     private val dispatcher: ReminderDispatcher,
     private val clock: Clock,
+    private val pushDispatcher: PushReminderDispatcher? = null,
 ) {
     /**
      * Claim one batch of due `pending` reminders (`FOR UPDATE SKIP LOCKED
@@ -69,6 +72,14 @@ class ReminderScheduler(
         for (reminder in claimed) {
             try {
                 dispatcher.dispatch(reminder.id, reminder.payload)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                reminderRepo.markFailed(reminder.id)
+            }
+        }
+        val push = pushDispatcher ?: return
+        for (reminder in reminderRepo.claimDuePushBatch(nowPlusWindow = window, limit = BATCH_LIMIT)) {
+            try {
+                push.dispatch(reminder)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 reminderRepo.markFailed(reminder.id)
             }
