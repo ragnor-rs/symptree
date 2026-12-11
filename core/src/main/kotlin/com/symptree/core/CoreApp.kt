@@ -26,6 +26,7 @@ import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
 import com.symptree.core.routes.patientTokenRoutes
+import com.symptree.core.routes.publicClinicRoutes
 import com.symptree.core.scheduler.HttpBookingCancelNotifier
 import com.symptree.core.scheduler.HttpReminderDispatcher
 import com.symptree.core.scheduler.ReminderScheduler
@@ -149,6 +150,7 @@ fun main() {
         routing {
             healthRoutes()
             clinicRoutes(clinicRepo, clinicUserRepo, config.platformAdminApiKey)
+            publicClinicRoutes(clinicRepo)
             botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
             adminRoutes(adminDeps)
