@@ -15,6 +15,7 @@ import com.symptree.messaging.port.Urgency
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * FR-VWRNDR / AC-VWRNDR.2/.7 — **golden** frontend reassembly. Renders semantic
@@ -170,6 +171,44 @@ class IngressRendererTest {
             "each tree is a button whose id is core's callback payload, verbatim",
         )
         assertEquals(MenuLayout.VERTICAL, m.layout)
+    }
+
+    @Test
+    fun `ConsentRequest asks in RU, names the clinic, and offers give and refuse`() {
+        val m = menu(renderer.render("ru", IngressOutcome.ConsentRequest("Клиника Здоровье")).single())
+        assertTrue(m.text.contains("Клиника «Клиника Здоровье»"), "the request names the clinic; got ${m.text}")
+        assertTrue(m.text.contains("согласие на обработку"), "the request asks for consent in Russian; got ${m.text}")
+        assertTrue(m.text.contains("сведения о здоровье"), "and says health data is what is processed; got ${m.text}")
+        assertEquals(
+            listOf(
+                MenuOption("consent:give", "✅ Даю согласие"),
+                MenuOption("consent:refuse", "❌ Не даю согласия"),
+            ),
+            m.options,
+        )
+    }
+
+    @Test
+    fun `ConsentRequest asks in KK, names the clinic, and offers give and refuse`() {
+        val m = menu(renderer.render("kk", IngressOutcome.ConsentRequest("Денсаулық")).single())
+        assertTrue(m.text.contains("«Денсаулық» клиникасы"), "the request names the clinic; got ${m.text}")
+        assertTrue(m.text.contains("келісім бересіз бе"), "the request asks for consent in Kazakh; got ${m.text}")
+        assertTrue(m.text.contains("денсаулығыңыз туралы"), "and says health data is what is processed; got ${m.text}")
+        assertEquals(
+            listOf(
+                MenuOption("consent:give", "✅ Келісім беремін"),
+                MenuOption("consent:refuse", "❌ Келісім бермеймін"),
+            ),
+            m.options,
+        )
+    }
+
+    @Test
+    fun `ConsentRefused says the conversation is over, in the session language`() {
+        val ru = text(renderer.render("ru", IngressOutcome.ConsentRefused).single())
+        val kk = text(renderer.render("kk", IngressOutcome.ConsentRefused).single())
+        assertTrue(ru.contains("диалог завершён"), "got $ru")
+        assertTrue(kk.contains("диалог аяқталды"), "got $kk")
     }
 
     @Test

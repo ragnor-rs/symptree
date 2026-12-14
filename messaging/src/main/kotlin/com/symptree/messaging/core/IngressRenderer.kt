@@ -32,6 +32,19 @@ class IngressRenderer(private val catalog: MessageCatalog) {
             OutgoingAction.SendText(catalog.get("bot.welcome.text", lang)),
             goalMenu(lang, outcome.goals),
         )
+        is IngressOutcome.ConsentRequest -> listOf(
+            OutgoingAction.SendMenu(
+                text = catalog.get("bot.consent.request", lang, mapOf("clinic" to outcome.clinicName)),
+                options = listOf(
+                    MenuOption(id = "consent:give", label = catalog.get("bot.consent.give", lang)),
+                    MenuOption(id = "consent:refuse", label = catalog.get("bot.consent.refuse", lang)),
+                ),
+                layout = MenuLayout.VERTICAL,
+            ),
+        )
+        IngressOutcome.ConsentRefused -> listOf(
+            OutgoingAction.SendText(catalog.get("bot.consent.refused", lang)),
+        )
         is IngressOutcome.LanguagePicker -> listOf(
             OutgoingAction.SendMenu(
                 text = catalog.get("bot.language.prompt", lang),

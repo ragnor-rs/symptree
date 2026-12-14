@@ -8,6 +8,7 @@ import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.ConsentRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DeviceTokenRepo
 import com.symptree.core.db.DoctorRepo
@@ -74,6 +75,7 @@ fun main() {
     AlgorithmSeedLoader.seed(algorithmRepo)
     val clinicRepo = ClinicRepo(database)
     val sessionRepo = SessionRepo(database)
+    val consentRepo = ConsentRepo(database)
     val doctorRepo = DoctorRepo(database)
     val bookingRepo = BookingRepo(database)
     val reminderRepo = ReminderRepo(database)
@@ -93,6 +95,7 @@ fun main() {
         users = clinicUserRepo,
         doctors = doctorRepo,
         sessions = sessionRepo,
+        consents = consentRepo,
         bookings = bookingRepo,
         algorithms = algorithmRepo,
         tokenService = TokenService(
@@ -131,6 +134,7 @@ fun main() {
         sessionRepo = sessionRepo,
         llm = llmRouter,
         piiCipher = piiCipher,
+        consents = consentRepo,
         bookingServiceFactory = bookingServiceFactory,
         pendingBookingRepo = pendingBookingRepo,
     )

@@ -31,6 +31,12 @@ private const val BEARER_PREFIX = "Bearer "
 /** Callback payload prefix of a [IngressOutcomeDto.TreePicker] option: `tree:<algorithm id>`. */
 private const val TREE_CALLBACK_PREFIX = "tree:"
 
+/** The command that asks for consent again, and the callback prefix of its two replies (issue #12). */
+private const val CONSENT_COMMAND = "/consent"
+private const val CONSENT_CALLBACK_PREFIX = "consent:"
+private const val CONSENT_GIVE = "consent:give"
+private const val CONSENT_REFUSE = "consent:refuse"
+
 /** The clinic's enabled goals offered on the welcome menu (M2: a fixed set). */
 private val WELCOME_GOALS = listOf(
     GoalKey.SYMPTOM_CONSULTATION,
@@ -52,6 +58,13 @@ private val WELCOME_GOALS = listOf(
  *  - `user.platform` must be a [Platform] value (else 400 `unknown_platform`).
  *    `PATIENT_ACCOUNT` also needs a live patient token for this clinic and this
  *    account (see [patientAuthorized]).
+ *  - Consent (issue #12): until the patient has consent in force at this clinic,
+ *    every turn except a language switch answers [IngressOutcomeDto.ConsentRequest],
+ *    and what the turn carried is neither stored nor sent to the LLM. A language
+ *    switch is followed by the request in the new language. `consent:give`
+ *    records consent and shows the welcome menu; `consent:refuse` records the
+ *    refusal, ends the session and answers [IngressOutcomeDto.ConsentRefused].
+ *    `/consent` asks again at any time, so a patient can confirm or withdraw.
  *  - `/start` or empty payload → [IngressOutcomeDto.Welcome].
  *  - `callbackData = "goal:<id>"` → [IngressOutcomeDto.GoalPrompt].
  *  - `callbackData = "tree:<id>"` before a tree is picked → starts that tree's
@@ -116,6 +129,32 @@ fun Route.botIngressRoutes(
             val isPostConclusion = latest != null && latest.status == "concluded"
             val isLanguageOp = request.text == "/language" ||
                 request.callbackData?.startsWith("lang:") == true
+
+            // Issue #12 — consent comes before everything but a language switch.
+            val consented = sessionService.hasConsent(clinic.id, request.user.platform, request.user.id)
+            val isConsentTurn = request.text == CONSENT_COMMAND ||
+                request.callbackData?.startsWith(CONSENT_CALLBACK_PREFIX) == true
+            if (isConsentTurn || (!consented && !isLanguageOp)) {
+                val session = sessionService.startOrResume(
+                    clinicId = clinic.id,
+                    platform = request.user.platform,
+                    platformUserId = request.user.id,
+                    languageHint = latest?.language ?: request.user.languageCode,
+                )
+                val outcome = when (request.callbackData) {
+                    CONSENT_GIVE -> {
+                        sessionService.giveConsent(session)
+                        IngressOutcomeDto.Welcome(WELCOME_GOALS)
+                    }
+                    CONSENT_REFUSE -> {
+                        sessionService.refuseConsent(session)
+                        IngressOutcomeDto.ConsentRefused
+                    }
+                    else -> IngressOutcomeDto.ConsentRequest(clinic.name)
+                }
+                call.respond(HttpStatusCode.OK, response(session.language, outcome))
+                return@post
+            }
             if (isPostConclusion && request.text != "/start" &&
                 request.callbackData?.startsWith("goal:") != true &&
                 !isLanguageOp
@@ -198,6 +237,19 @@ fun Route.botIngressRoutes(
                     val userText = request.text ?: request.callbackData.orEmpty()
                     renderStepResult(sessionService.applyStep(session, userText), lang, clinicZone(clinic))
                 }
+            }
+
+            // A patient who switched language before consenting is asked for
+            // consent straight away, in the language they just chose.
+            if (!consented && outcome is IngressOutcomeDto.LanguageChanged) {
+                call.respond(
+                    HttpStatusCode.OK,
+                    IngressResponseDto(
+                        lang = outcome.language,
+                        outcomes = listOf(outcome, IngressOutcomeDto.ConsentRequest(clinic.name)),
+                    ),
+                )
+                return@post
             }
 
             call.respond(HttpStatusCode.OK, response(lang, outcome))

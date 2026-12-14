@@ -9,6 +9,7 @@ import com.symptree.core.llm.IntentClassification
 import com.symptree.core.llm.LlmRejectedException
 import com.symptree.core.llm.OptionMapping
 import com.symptree.core.db.AlgorithmRepo
+import com.symptree.core.db.GrantedConsents
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.Fixtures
@@ -539,6 +540,7 @@ class SessionServiceTest {
             sessionRepo = sessionRepo,
             llm = llm,
             piiCipher = TEST_PII_CIPHER,
+            consents = GrantedConsents,
         )
 
     @Test

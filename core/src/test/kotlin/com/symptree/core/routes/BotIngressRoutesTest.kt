@@ -3,6 +3,7 @@ package com.symptree.core.routes
 import com.symptree.core.Fixtures
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
+import com.symptree.core.db.GrantedConsents
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.integration.PostgresTestSupport
@@ -68,6 +69,7 @@ class BotIngressRoutesTest {
             sessionRepo = sessionRepo,
             llm = llm,
             piiCipher = PiiCipher(ByteArray(32) { it.toByte() }),
+            consents = GrantedConsents,
         )
         application {
             configureSerialization()

@@ -105,6 +105,8 @@ class IngressContractFixturesTest {
     /** Every variant, every enum token, and both shapes of each optional field. */
     private val samples: Map<String, List<IngressOutcomeDto>> = mapOf(
         "Welcome" to listOf(IngressOutcomeDto.Welcome(goals = GoalKey.entries)),
+        "ConsentRequest" to listOf(IngressOutcomeDto.ConsentRequest(clinicName = "Клиника Здоровье")),
+        "ConsentRefused" to listOf(IngressOutcomeDto.ConsentRefused),
         "LanguagePicker" to listOf(IngressOutcomeDto.LanguagePicker(allowed = listOf("ru", "kk"))),
         "GoalPrompt" to GoalPromptKind.entries.map { IngressOutcomeDto.GoalPrompt(prompt = it) },
         "NextQuestion" to listOf(

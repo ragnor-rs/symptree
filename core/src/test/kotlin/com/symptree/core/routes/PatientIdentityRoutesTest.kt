@@ -4,6 +4,7 @@ import com.symptree.core.Fixtures
 import com.symptree.core.auth.PatientTokenService
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
+import com.symptree.core.db.GrantedConsents
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.PatientAccountRepo
 import com.symptree.core.db.SessionRepo
@@ -66,6 +67,7 @@ class PatientIdentityRoutesTest {
             sessionRepo = sessionRepo,
             llm = FakeLlmRouterClient(),
             piiCipher = PiiCipher(ByteArray(32) { it.toByte() }),
+            consents = GrantedConsents,
         )
         application {
             configureSerialization()

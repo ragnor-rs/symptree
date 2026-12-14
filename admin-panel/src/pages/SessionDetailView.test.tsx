@@ -60,3 +60,22 @@ describe('SessionDetailView (AC-XKH348.5)', () => {
     expect(screen.getByText(/Заключение отсутствует/)).toBeInTheDocument()
   })
 })
+
+describe('SessionDetailView consent (issue #12)', () => {
+  it('shows that consent was given and when', () => {
+    renderView({ ...baseDetail, consent: { granted: true, decided_at: '2026-12-01T09:30:00Z' } })
+    const line = screen.getByText(/Согласие на обработку данных/)
+    expect(line).toHaveTextContent('Дано')
+    expect(line).toHaveTextContent('2026')
+  })
+
+  it('shows a refusal or withdrawal as one', () => {
+    renderView({ ...baseDetail, consent: { granted: false, decided_at: '2026-12-01T09:30:00Z' } })
+    expect(screen.getByText(/Согласие на обработку данных/)).toHaveTextContent('Не дано или отозвано')
+  })
+
+  it('says no decision was made when the session carries none', () => {
+    renderView({ ...baseDetail, consent: null })
+    expect(screen.getByText(/Согласие на обработку данных/)).toHaveTextContent('Решение не принято')
+  })
+})
