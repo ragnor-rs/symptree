@@ -28,7 +28,8 @@ data class ClaimedReminder(val id: Long, val payload: ReminderPayload)
 /**
  * A reminder of a `PATIENT_ACCOUNT` session claimed by [ReminderRepo.claimDuePushBatch]
  * (issue #21): who it is for and what it is about, and nothing a push could leak.
- * [bookingId] is `null` when the booking it was scheduled for is cancelled or gone.
+ * [bookingId] is `null` when the booking it was scheduled for is gone, or was
+ * cancelled while this reminder was not there to be cancelled with it.
  */
 data class ClaimedPushReminder(
     val id: Long,
@@ -123,6 +124,12 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * `messaging` is never claimed here: the dispatcher sends a bare
      * `platform_user_id`, and `messaging` would read an account id as a chat id.
      * Those rows are [claimDuePushBatch]'s.
+     *
+     * A reminder of a visit that is off is never claimed: one whose session has a
+     * cancelled booking at the reminder's slot and no other booking there. A
+     * cancel marks its pending reminders `cancelled` itself
+     * (`BookingRepo.cancelById`); this covers a reminder written after the
+     * cancel, and one of a booking cancelled before cancels did that.
      */
     fun claimDueBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedReminder> {
         val sql = """
@@ -131,6 +138,16 @@ class ReminderRepo(private val database: PostgresDatabase) {
                 SELECT id FROM reminders
                 WHERE status = 'pending' AND due_at < ?
                   AND session_id NOT IN (SELECT id FROM sessions WHERE platform = ANY (?))
+                  AND NOT EXISTS (
+                      SELECT 1 FROM bookings b
+                      WHERE b.session_id = reminders.session_id AND b.status = 'cancelled'
+                        AND ((EXTRACT(EPOCH FROM b.slot_at) * 1000)::bigint)::text = reminders.payload ->> 'slot_at'
+                        AND NOT EXISTS (
+                            SELECT 1 FROM bookings live
+                            WHERE live.session_id = b.session_id AND live.slot_at = b.slot_at
+                              AND live.status <> 'cancelled'
+                        )
+                  )
                 ORDER BY due_at ASC
                 FOR UPDATE SKIP LOCKED
                 LIMIT ?
@@ -173,8 +190,10 @@ class ReminderRepo(private val database: PostgresDatabase) {
      * never claims, so each reminder goes out through exactly one channel.
      *
      * The booking a reminder is about is the session's booking at the reminder's
-     * slot, and is read here rather than stored, so a booking cancelled since the
-     * reminder was scheduled comes back as `null`.
+     * slot, and is read here rather than stored. A cancel marks its pending
+     * reminders `cancelled`, so they are not claimed at all; a reminder that a
+     * cancel missed (written after it, or from before cancels did that) is
+     * claimed with a `null` booking and pushed to nobody.
      */
     fun claimDuePushBatch(nowPlusWindow: Instant, limit: Int): List<ClaimedPushReminder> {
         val sql = """

@@ -396,31 +396,101 @@ class PatientAppRoutesTest {
         assertEquals("confirmed", statusOf(again))
     }
 
+    private fun remind(reminders: ReminderRepo, session: Long, at: Instant): Long = reminders.insertFromSession(
+        session, clinic.id, ReminderKind.PRE_VISIT_24H, at.minusSeconds(86_400), "dr", at, "Asia/Almaty",
+    )
+
+    private fun execute(sql: String, id: Long) {
+        PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement(sql).use { ps ->
+                ps.setLong(1, id)
+                ps.executeUpdate()
+            }
+        }
+    }
+
     @Test
-    fun `a cancelled booking's reminders are sent on no channel, and another booking's still are`() = testApplication {
+    fun `a cancel cancels that booking's pending reminders on every channel, and no other reminder`() = testApplication {
         installApp()
         val reminders = ReminderRepo(PostgresTestSupport.database())
         val owner = issueForTelegramUser(clinic.id, "tg-owner")
         val viaApp = sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru")
         val viaTelegram = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru")
+        val strangerSession = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-stranger", "ru")
         val keptSlot = slotAt.plusSeconds(7200)
         val appBooking = insertBooking(clinic.id, viaApp)
         val telegramBooking = insertBooking(clinic.id, viaTelegram, doctor = "dr-2")
         insertBooking(clinic.id, viaTelegram, at = keptSlot)
-        fun remind(session: Long, at: Instant) = reminders.insertFromSession(
-            session, clinic.id, ReminderKind.PRE_VISIT_24H, at.minusSeconds(86_400), "dr", at, "Asia/Almaty",
-        )
-        val ofApp = remind(viaApp, slotAt)
-        val ofTelegram = remind(viaTelegram, slotAt)
-        val ofKept = remind(viaTelegram, keptSlot)
+        insertBooking(clinic.id, strangerSession, doctor = "dr-3")
+        val ofApp = remind(reminders, viaApp, slotAt)
+        val ofTelegram = remind(reminders, viaTelegram, slotAt)
+        val alreadySent = remind(reminders, viaTelegram, slotAt)
+        execute("UPDATE reminders SET status = 'sent' WHERE id = ?", alreadySent)
+        val ofKept = remind(reminders, viaTelegram, keptSlot)
+        // Another patient's visit at the very same slot of the same clinic.
+        val ofStranger = remind(reminders, strangerSession, slotAt)
 
         assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, appBooking).status)
         assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, telegramBooking).status)
 
         assertEquals("cancelled", reminders.statusOf(ofApp))
         assertEquals("cancelled", reminders.statusOf(ofTelegram))
-        assertEquals(listOf(ofKept), reminders.claimDueBatch(keptSlot, limit = 50).map { it.id })
+        assertEquals("sent", reminders.statusOf(alreadySent))
+        assertEquals("pending", reminders.statusOf(ofKept))
+        assertEquals("pending", reminders.statusOf(ofStranger))
+        assertEquals(setOf(ofKept, ofStranger), reminders.claimDueBatch(keptSlot, limit = 50).map { it.id }.toSet())
         assertEquals(emptyList(), reminders.claimDuePushBatch(keptSlot, limit = 50).map { it.id })
+    }
+
+    @Test
+    fun `cancelling one of two bookings a session holds at one slot keeps the reminders of the other`() = testApplication {
+        installApp()
+        val reminders = ReminderRepo(PostgresTestSupport.database())
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val session = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru")
+        val first = insertBooking(clinic.id, session)
+        insertBooking(clinic.id, session, doctor = "dr-2")
+        val reminder = remind(reminders, session, slotAt)
+
+        assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, first).status)
+
+        assertEquals("pending", reminders.statusOf(reminder))
+        assertEquals(listOf(reminder), reminders.claimDueBatch(slotAt, limit = 50).map { it.id })
+    }
+
+    @Test
+    fun `a reminder with an unreadable payload does not stop the cancel`() = testApplication {
+        installApp()
+        val reminders = ReminderRepo(PostgresTestSupport.database())
+        val owner = issue(clinic.id)
+        val session = sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru")
+        val bookingId = insertBooking(clinic.id, session)
+        val odd = remind(reminders, session, slotAt)
+        execute("""UPDATE reminders SET payload = '{"slot_at": "tomorrow"}'::jsonb WHERE id = ?""", odd)
+
+        assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, bookingId).status)
+
+        assertEquals("cancelled", statusOf(bookingId))
+        assertEquals("pending", reminders.statusOf(odd))
+    }
+
+    @Test
+    fun `a reminder a cancel missed is not sent to the chat either`() = testApplication {
+        installApp()
+        val reminders = ReminderRepo(PostgresTestSupport.database())
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val session = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru")
+        val bookingId = insertBooking(clinic.id, session)
+        assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, bookingId).status)
+        // Written after the cancel, as a booking's reminders are when a cancel lands between the two writes.
+        val late = remind(reminders, session, slotAt)
+
+        assertEquals(emptyList(), reminders.claimDueBatch(slotAt, limit = 50).map { it.id })
+        assertEquals("pending", reminders.statusOf(late))
+
+        // The same slot booked again: the visit is on, and its reminders go out.
+        insertBooking(clinic.id, session)
+        assertEquals(listOf(late), reminders.claimDueBatch(slotAt, limit = 50).map { it.id })
     }
 
     @Test

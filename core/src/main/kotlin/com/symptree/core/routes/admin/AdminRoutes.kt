@@ -974,7 +974,8 @@ private suspend fun RoutingContext.handleListBookings(deps: AdminDeps, claims: T
 /**
  * AC-MG7TSR.7 — admin cancel. The tenancy guard already proved the booking
  * belongs to the token's clinic. Flipping a `'confirmed'` row to `'cancelled'`
- * frees the slot (the internal `EXCLUDE` guard only binds confirmed rows). A
+ * frees the slot (the internal `EXCLUDE` guard only binds confirmed rows) and
+ * cancels the booking's pending reminders (`BookingRepo.cancelById`). A
  * successful cancel pushes a semantic `booking-cancelled` notification to the
  * patient (resolved via the booking's session). Cancelling an already-cancelled
  * booking matches no confirmed row -> 409.

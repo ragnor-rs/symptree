@@ -239,8 +239,11 @@ class BookingRepo(private val database: PostgresDatabase) {
      * slot start for the patient notification. Returns null when no confirmed
      * row matched (already-cancelled / completed) — the caller answers 409.
      *
-     * The same statement marks the booking's reminders that are still `pending`
-     * as `cancelled`, so no channel sends one for a visit that is off. A
+     * The same statement marks as `cancelled` the session's reminders for that
+     * slot that are still `pending`, unless the session holds another booking at
+     * the same slot that is not cancelled (a reminder names a session and a slot,
+     * not a booking). The slot is compared as text, so a reminder whose payload
+     * is not the usual shape is left alone rather than failing the cancel. A
      * patient's own cancel (issue #14) runs through here too.
      */
     fun cancelById(clinicId: Long, bookingId: Long): CancelledBooking? {
@@ -252,13 +255,15 @@ class BookingRepo(private val database: PostgresDatabase) {
                     "      FROM bookings WHERE id = ? AND clinic_id = ?) src " +
                     "LEFT JOIN doctor_identity di ON di.id = src.doctor_identity_id " +
                     "WHERE b.id = src.id AND b.status = 'confirmed' " +
-                    "RETURNING b.clinic_id, b.session_id, " +
+                    "RETURNING b.id, b.clinic_id, b.session_id, " +
                     "COALESCE(di.display_name, src.external_doctor_id) AS doctor_name, b.slot_at" +
                     "), silenced AS (" +
                     "UPDATE reminders r SET status = 'cancelled' FROM off " +
                     "WHERE r.clinic_id = off.clinic_id AND r.session_id = off.session_id " +
                     "AND r.status = 'pending' " +
-                    "AND (r.payload ->> 'slot_at')::bigint = (EXTRACT(EPOCH FROM off.slot_at) * 1000)::bigint" +
+                    "AND r.payload ->> 'slot_at' = ((EXTRACT(EPOCH FROM off.slot_at) * 1000)::bigint)::text " +
+                    "AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.session_id = off.session_id " +
+                    "AND o.slot_at = off.slot_at AND o.status <> 'cancelled' AND o.id <> off.id)" +
                     ") SELECT session_id, doctor_name, slot_at FROM off",
             ).use { ps ->
                 ps.setLong(1, bookingId)
