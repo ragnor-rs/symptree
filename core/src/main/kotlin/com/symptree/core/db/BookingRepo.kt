@@ -199,17 +199,7 @@ class BookingRepo(private val database: PostgresDatabase) {
                 if (to != null) ps.setTimestamp(i++, Timestamp.from(to))
                 ps.executeQuery().use { rs ->
                     val out = mutableListOf<BookingListRow>()
-                    while (rs.next()) {
-                        val score = rs.getInt("feedback_score").let { if (rs.wasNull()) null else it }
-                        out += BookingListRow(
-                            id = rs.getLong("id"),
-                            doctorName = rs.getString("doctor_name"),
-                            slotAt = rs.getTimestamp("slot_at").toInstant(),
-                            slotEnd = rs.getTimestamp("slot_end").toInstant(),
-                            status = rs.getString("status"),
-                            feedbackScore = score,
-                        )
-                    }
+                    while (rs.next()) out += rs.toBookingListRow()
                     return out
                 }
             }
@@ -248,17 +238,33 @@ class BookingRepo(private val database: PostgresDatabase) {
      * slot, returning the cancelled row's session id, doctor display name and
      * slot start for the patient notification. Returns null when no confirmed
      * row matched (already-cancelled / completed) — the caller answers 409.
+     *
+     * The same statement marks as `cancelled` the session's reminders for that
+     * slot that are still `pending`, unless the session holds another booking at
+     * the same slot that is not cancelled (a reminder names a session and a slot,
+     * not a booking). The slot is compared as text, so a reminder whose payload
+     * is not the usual shape is left alone rather than failing the cancel. A
+     * patient's own cancel (issue #14) runs through here too.
      */
     fun cancelById(clinicId: Long, bookingId: Long): CancelledBooking? {
         database.getConnection().use { conn ->
             conn.prepareStatement(
-                "UPDATE bookings b SET status = 'cancelled', updated_at = NOW() " +
+                "WITH off AS (" +
+                    "UPDATE bookings b SET status = 'cancelled', updated_at = NOW() " +
                     "FROM (SELECT id, doctor_identity_id, external_doctor_id, session_id, slot_at " +
                     "      FROM bookings WHERE id = ? AND clinic_id = ?) src " +
                     "LEFT JOIN doctor_identity di ON di.id = src.doctor_identity_id " +
                     "WHERE b.id = src.id AND b.status = 'confirmed' " +
-                    "RETURNING b.session_id, " +
-                    "COALESCE(di.display_name, src.external_doctor_id) AS doctor_name, b.slot_at",
+                    "RETURNING b.id, b.clinic_id, b.session_id, " +
+                    "COALESCE(di.display_name, src.external_doctor_id) AS doctor_name, b.slot_at" +
+                    "), silenced AS (" +
+                    "UPDATE reminders r SET status = 'cancelled' FROM off " +
+                    "WHERE r.clinic_id = off.clinic_id AND r.session_id = off.session_id " +
+                    "AND r.status = 'pending' " +
+                    "AND r.payload ->> 'slot_at' = ((EXTRACT(EPOCH FROM off.slot_at) * 1000)::bigint)::text " +
+                    "AND NOT EXISTS (SELECT 1 FROM bookings o WHERE o.session_id = off.session_id " +
+                    "AND o.slot_at = off.slot_at AND o.status <> 'cancelled' AND o.id <> off.id)" +
+                    ") SELECT session_id, doctor_name, slot_at FROM off",
             ).use { ps ->
                 ps.setLong(1, bookingId)
                 ps.setLong(2, clinicId)
@@ -296,36 +302,40 @@ class BookingRepo(private val database: PostgresDatabase) {
     }
 
     /**
-     * Issue #21 — the booking [bookingId] as its patient sees it, or `null` unless
-     * it is in [clinicId] and was made in a `PATIENT_ACCOUNT` session of
-     * [accountId]. A booking of another account or clinic is indistinguishable
-     * from an absent one.
+     * Issue #14 — every booking at [clinicId] of the patient who holds the
+     * account [accountId], oldest slot first, whichever channel made it. A
+     * booking belongs to a patient through its session; the patient is the one
+     * holding the account as an identity, and is never returned.
+     */
+    fun listForPatientAccount(clinicId: Long, accountId: Long): List<BookingListRow> {
+        database.getConnection().use { conn ->
+            conn.prepareStatement("$PATIENT_ACCOUNT_BOOKINGS ORDER BY b.slot_at ASC, b.id ASC").use { ps ->
+                ps.setString(1, accountId.toString())
+                ps.setLong(2, clinicId)
+                ps.setLong(3, clinicId)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<BookingListRow>()
+                    while (rs.next()) out += rs.toBookingListRow()
+                    return out
+                }
+            }
+        }
+    }
+
+    /**
+     * Issues #21, #14 — the booking [bookingId] as its patient sees it, or `null`
+     * unless it is one of [listForPatientAccount]'s. A booking of another patient
+     * or clinic is indistinguishable from an absent one.
      */
     fun findForPatientAccount(clinicId: Long, accountId: Long, bookingId: Long): BookingListRow? {
         database.getConnection().use { conn ->
-            conn.prepareStatement(
-                "SELECT b.id, b.status, b.slot_at, b.slot_end, b.feedback_score, " +
-                    "COALESCE(di.display_name, b.external_doctor_id) AS doctor_name " +
-                    "FROM bookings b " +
-                    "JOIN sessions s ON s.id = b.session_id " +
-                    "LEFT JOIN doctor_identity di ON di.id = b.doctor_identity_id " +
-                    "WHERE b.id = ? AND b.clinic_id = ? AND s.clinic_id = ? " +
-                    "AND s.platform = 'PATIENT_ACCOUNT' AND s.platform_user_id = ?",
-            ).use { ps ->
-                ps.setLong(1, bookingId)
+            conn.prepareStatement("$PATIENT_ACCOUNT_BOOKINGS AND b.id = ?").use { ps ->
+                ps.setString(1, accountId.toString())
                 ps.setLong(2, clinicId)
                 ps.setLong(3, clinicId)
-                ps.setString(4, accountId.toString())
+                ps.setLong(4, bookingId)
                 ps.executeQuery().use { rs ->
-                    if (!rs.next()) return null
-                    return BookingListRow(
-                        id = rs.getLong("id"),
-                        doctorName = rs.getString("doctor_name"),
-                        slotAt = rs.getTimestamp("slot_at").toInstant(),
-                        slotEnd = rs.getTimestamp("slot_end").toInstant(),
-                        status = rs.getString("status"),
-                        feedbackScore = rs.getInt("feedback_score").takeUnless { rs.wasNull() },
-                    )
+                    return if (rs.next()) rs.toBookingListRow() else null
                 }
             }
         }
@@ -359,7 +369,31 @@ class BookingRepo(private val database: PostgresDatabase) {
         status = getString("status"),
     )
 
+    private fun java.sql.ResultSet.toBookingListRow(): BookingListRow = BookingListRow(
+        id = getLong("id"),
+        doctorName = getString("doctor_name"),
+        slotAt = getTimestamp("slot_at").toInstant(),
+        slotEnd = getTimestamp("slot_end").toInstant(),
+        status = getString("status"),
+        feedbackScore = getInt("feedback_score").takeUnless { wasNull() },
+    )
+
     companion object {
+        /**
+         * The bookings of the patient holding one patient account, in one clinic.
+         * Parameters: the account id as text, then the clinic id twice. Both the
+         * booking and its session must be the clinic's.
+         */
+        private const val PATIENT_ACCOUNT_BOOKINGS =
+            "SELECT b.id, b.status, b.slot_at, b.slot_end, b.feedback_score, " +
+                "COALESCE(di.display_name, b.external_doctor_id) AS doctor_name " +
+                "FROM bookings b " +
+                "JOIN sessions s ON s.id = b.session_id " +
+                "JOIN patient_identities pi ON pi.patient_id = s.patient_id " +
+                "AND pi.kind = 'PATIENT_ACCOUNT' AND pi.value = ? " +
+                "LEFT JOIN doctor_identity di ON di.id = b.doctor_identity_id " +
+                "WHERE b.clinic_id = ? AND s.clinic_id = ?"
+
         /** Adapts a [BookingRepo] into a [FeedbackSink] bound to one clinic. */
         fun feedbackSink(repo: BookingRepo, clinicId: Long): FeedbackSink =
             object : FeedbackSink {

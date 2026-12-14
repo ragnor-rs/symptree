@@ -4,11 +4,13 @@ import com.symptree.core.Fixtures
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DoctorRepo
+import com.symptree.core.db.ReminderRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.integration.PostgresTestSupport
 import com.symptree.core.model.NewDoctor
 import com.symptree.core.routes.admin.AdminTestApp.installAdmin
 import com.symptree.core.routes.admin.AdminTestApp.jsonClient
+import com.symptree.core.scheduler.ReminderKind
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
@@ -159,6 +161,26 @@ class BookingAdminRoutesTest {
         assertEquals(clinicId, sent.clinicId)
         assertEquals(patientUserId, sent.platformUserId, "notification must target the booking's patient")
         assertEquals(slotAt, sent.slotAt)
+    }
+
+    @Test
+    fun `cancel also cancels the booking's pending reminders, so none is sent`() = testApplication {
+        val bookingId = seedBooking()
+        val reminders = ReminderRepo(PostgresTestSupport.database())
+        val reminder = reminders.insertFromSession(
+            sessionId, clinicId, ReminderKind.PRE_VISIT_24H, slotAt.minusSeconds(86_400), "Доктор Иванова", slotAt, "UTC",
+        )
+        installAdmin(AdminTestApp.deps(notifier = RecordingCancelNotifier()))
+
+        val resp = jsonClient().patch("/api/v1/admin/bookings/$bookingId") {
+            header("Authorization", "Bearer $adminToken")
+            contentType(ContentType.Application.Json)
+            setBody("""{"action":"cancel","reason":"doctor sick"}""")
+        }
+
+        assertEquals(HttpStatusCode.OK, resp.status)
+        assertEquals("cancelled", reminders.statusOf(reminder))
+        assertEquals(emptyList(), reminders.claimDueBatch(slotAt, limit = 50).map { it.id })
     }
 
     @Test
