@@ -40,6 +40,8 @@ class OutcomeKeyCoverageTest {
     private fun allOutcomes(): List<IngressOutcome> = buildList {
         add(IngressOutcome.Welcome(GoalKey.entries))
         add(IngressOutcome.LanguagePicker(listOf("ru", "kk")))
+        add(IngressOutcome.ConsentRequest("Clinic"))
+        add(IngressOutcome.ConsentRefused)
         GoalPromptKind.entries.forEach { add(IngressOutcome.GoalPrompt(it)) }
         add(IngressOutcome.NextQuestion("q1", "Q?", listOf(OptionDto("a", "A"))))
         // Reprompt: every reason, both the empty-options (→ goal menu) and

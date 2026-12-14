@@ -1,21 +1,29 @@
 import { useI18n } from '../i18n/I18nContext'
 import { UrgencyBadge } from '../components/UrgencyBadge'
+import { formatInstant } from '../lib/format'
 import type { Conclusion, SessionDetail } from '../api/types'
 
 /**
- * Read-only renderer for a symptomizer session (AC-XKH348.5): the walked Q→A
- * path followed by the semantic conclusion. All algorithm-authored text
+ * Read-only renderer for a symptomizer session (AC-XKH348.5): the patient's
+ * consent decision (issue #12), the walked Q→A path, then the semantic conclusion. All algorithm-authored text
  * (diagnosis/action/tests) is rendered verbatim — the backend already localized
  * it to the session language; only chrome + semantic codes are localized here.
  */
 export function SessionDetailView({ detail }: { detail: SessionDetail }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   return (
     <section className="session-detail">
       <div className="page-head">
         <h1>{detail.patient_ref}</h1>
         <span className="tag">{detail.status}</span>
       </div>
+
+      <p className="consent">
+        {t('sessions.consent')}:{' '}
+        {detail.consent
+          ? `${t(detail.consent.granted ? 'sessions.consent.given' : 'sessions.consent.refused')} · ${formatInstant(detail.consent.decided_at, lang)}`
+          : t('sessions.consent.none')}
+      </p>
 
       <h2>{t('sessions.history')}</h2>
       <ol className="walk">

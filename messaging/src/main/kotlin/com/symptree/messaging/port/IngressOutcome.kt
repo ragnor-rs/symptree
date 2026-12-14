@@ -104,6 +104,16 @@ sealed interface IngressOutcome {
     @SerialName("Welcome")
     data class Welcome(val goals: List<GoalKey>) : IngressOutcome
 
+    /** Ask for consent to process health-related data at the clinic named [clinicName]. */
+    @Serializable
+    @SerialName("ConsentRequest")
+    data class ConsentRequest(val clinicName: String) : IngressOutcome
+
+    /** Consent was refused or withdrawn; the session is over. */
+    @Serializable
+    @SerialName("ConsentRefused")
+    data object ConsentRefused : IngressOutcome
+
     @Serializable
     @SerialName("LanguagePicker")
     data class LanguagePicker(val allowed: List<String>) : IngressOutcome

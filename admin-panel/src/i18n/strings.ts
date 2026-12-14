@@ -80,6 +80,10 @@ const ru = {
   'sessions.history': 'Ход опроса',
   'sessions.answer': 'Ответ',
   'sessions.no_conclusion': 'Заключение отсутствует (сессия не завершена)',
+  'sessions.consent': 'Согласие на обработку данных',
+  'sessions.consent.given': 'Дано',
+  'sessions.consent.refused': 'Не дано или отозвано',
+  'sessions.consent.none': 'Решение не принято',
 
   'conclusion.title': 'Заключение',
   'conclusion.urgency': 'Срочность',
@@ -219,6 +223,10 @@ const kk: Record<Key, string> = {
   'sessions.history': 'Сауалнама барысы',
   'sessions.answer': 'Жауап',
   'sessions.no_conclusion': 'Қорытынды жоқ (сессия аяқталмаған)',
+  'sessions.consent': 'Деректерді өңдеуге келісім',
+  'sessions.consent.given': 'Берілді',
+  'sessions.consent.refused': 'Берілмеді немесе қайтарып алынды',
+  'sessions.consent.none': 'Шешім қабылданбаған',
 
   'conclusion.title': 'Қорытынды',
   'conclusion.urgency': 'Шұғылдық',

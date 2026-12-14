@@ -120,6 +120,12 @@ export interface Conclusion {
   follow_up_days?: number | null
 }
 
+/** The newest consent decision the session's patient made at this clinic. */
+export interface Consent {
+  granted: boolean
+  decided_at: string
+}
+
 export interface SessionDetail {
   id: number
   patient_ref: string
@@ -128,6 +134,7 @@ export interface SessionDetail {
   status: string
   history: SessionTurn[]
   conclusion?: Conclusion | null
+  consent?: Consent | null
 }
 
 export interface Booking {

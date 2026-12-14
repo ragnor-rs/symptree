@@ -5,6 +5,7 @@ import com.symptree.core.auth.PatientTokenService
 import com.symptree.core.booking.BookingService
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
+import com.symptree.core.db.GrantedConsents
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.DoctorRepo
@@ -145,6 +146,7 @@ class AutoBookingRouteIT {
                 mappingResponse = OptionMapping(pickedOptionValue = "yes", confidence = 0.9, clarifyingQuestion = null),
             ),
             piiCipher = PiiCipher(ByteArray(32) { it.toByte() }),
+            consents = GrantedConsents,
             bookingServiceFactory = bookingServiceFactory(),
             pendingBookingRepo = pendingRepo,
         )

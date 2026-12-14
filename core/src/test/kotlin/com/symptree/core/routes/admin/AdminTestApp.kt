@@ -5,6 +5,7 @@ import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.ConsentRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DoctorRepo
 import com.symptree.core.db.SessionRepo
@@ -60,6 +61,7 @@ object AdminTestApp {
             users = ClinicUserRepo(db),
             doctors = DoctorRepo(db),
             sessions = SessionRepo(db),
+            consents = ConsentRepo(db),
             bookings = BookingRepo(db),
             algorithms = AlgorithmRepo(db),
             tokenService = tokenService,

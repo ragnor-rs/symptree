@@ -115,6 +115,22 @@ internal sealed interface IngressOutcomeDto {
     @SerialName("Welcome")
     data class Welcome(val goals: List<GoalKey>) : IngressOutcomeDto
 
+    /**
+     * Ask the patient for consent to process health-related data at the clinic
+     * named [clinicName] (issue #12). The frontend owns the wording and the two
+     * replies, which come back as the callbacks `consent:give` and
+     * `consent:refuse`. Until consent is in force this is the answer to every
+     * turn except a language switch; `/consent` asks it again at any time.
+     */
+    @Serializable
+    @SerialName("ConsentRequest")
+    data class ConsentRequest(val clinicName: String) : IngressOutcomeDto
+
+    /** The patient refused or withdrew consent: the session is over and nothing more is asked. */
+    @Serializable
+    @SerialName("ConsentRefused")
+    data object ConsentRefused : IngressOutcomeDto
+
     /** Show the language picker for the clinic's [allowed] language codes. */
     @Serializable
     @SerialName("LanguagePicker")

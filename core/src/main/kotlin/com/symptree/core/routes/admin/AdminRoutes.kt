@@ -9,6 +9,7 @@ import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DoctorRepo
+import com.symptree.core.db.ConsentLedger
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.model.Clinic
 import com.symptree.core.model.Doctor
@@ -69,6 +70,7 @@ data class AdminDeps(
     val users: ClinicUserRepo,
     val doctors: DoctorRepo,
     val sessions: SessionRepo,
+    val consents: ConsentLedger,
     val bookings: BookingRepo,
     val algorithms: AlgorithmRepo,
     val tokenService: TokenService,
@@ -198,6 +200,16 @@ private data class AdminConclusionResponse(
     @SerialName("follow_up_days") val followUpDays: Int? = null,
 )
 
+/**
+ * Issue #12 — the newest consent decision the session's patient made at this
+ * clinic: given (`granted`) or refused / withdrawn, and when (ISO-8601).
+ */
+@Serializable
+private data class AdminConsentResponse(
+    val granted: Boolean,
+    @SerialName("decided_at") val decidedAt: String,
+)
+
 @Serializable
 private data class SessionDetailResponse(
     val id: Long,
@@ -207,6 +219,8 @@ private data class SessionDetailResponse(
     val status: String,
     val history: List<SessionTurnResponse>,
     val conclusion: AdminConclusionResponse? = null,
+    /** `null` when the patient made no decision here, or the session is anonymized. */
+    val consent: AdminConsentResponse? = null,
 )
 
 /** AC-MG7TSR.8 — data-subject export: the full decrypted session history as JSON. */
@@ -705,6 +719,9 @@ private suspend fun RoutingContext.handleSessionDetail(deps: AdminDeps, claims: 
             status = session.status,
             history = decryptTurns(deps, session.history),
             conclusion = resolveConclusion(deps, session),
+            consent = session.patientId
+                ?.let { deps.consents.latest(claims.clinicId, it) }
+                ?.let { AdminConsentResponse(granted = it.granted, decidedAt = it.decidedAt.toString()) },
         ),
     )
 }

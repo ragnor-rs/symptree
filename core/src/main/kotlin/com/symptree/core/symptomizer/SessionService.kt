@@ -5,6 +5,7 @@ import com.symptree.core.booking.BookingService
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.ConsentLedger
 import com.symptree.core.db.PendingBooking
 import com.symptree.core.db.PendingBookingRepo
 import com.symptree.core.db.SessionRepo
@@ -42,6 +43,8 @@ class SessionService(
     private val sessionRepo: SessionRepo,
     private val llm: LlmRouterClient,
     private val piiCipher: PiiCipher,
+    /** Issue #12 — where consent is kept per patient and clinic; see [hasConsent]. */
+    private val consents: ConsentLedger,
     /**
      * AC-W03362.5 — builds a clinic-scoped [BookingService] on demand for the
      * session's `clinicId`. Null disables auto-booking (a `BOOK_APPOINTMENT`
@@ -109,6 +112,48 @@ class SessionService(
      * half-completed walker state.
      */
     fun cancelActive(sessionId: Long): Int = sessionRepo.cancelActive(sessionId)
+
+    /**
+     * Issue #12 — whether the patient behind `(platform, platformUserId)` has
+     * consent in force at [clinicId]: their newest decision there is a grant.
+     * Someone the platform has never seen has made no decision, so has none.
+     */
+    fun hasConsent(clinicId: Long, platform: String, platformUserId: String): Boolean =
+        consents.latestForIdentity(clinicId, platform.uppercase(), platformUserId)?.granted == true
+
+    /**
+     * Issue #12 — record that the session's patient gave consent at the session's
+     * clinic. The patient is shown the welcome menu next, so a walk or a slot
+     * proposal the session had under way is ended with it rather than left
+     * behind a menu that no longer shows it.
+     */
+    fun giveConsent(session: Session) {
+        consents.record(session.clinicId, patientOf(session), granted = true)
+        val underWay = session.currentAlgorithmId != null || pendingBooking(session) != null
+        pendingBookingRepo?.delete(session.clinicId, session.id)
+        appendTurn(
+            session = session,
+            turn = auditTurn(kind = "consent_given", nodeId = "", userText = null),
+            status = if (underWay) "cancelled" else null,
+        )
+    }
+
+    /**
+     * Issue #12 — record that the session's patient refused or withdrew consent
+     * at the session's clinic, and end the session: a slot it was holding for
+     * confirmation is released and the session is cancelled, so nothing further
+     * is asked or stored on it. Nothing else changes: a booking already confirmed
+     * and its reminders stand, and what was stored before is removed by erasure
+     * (`SessionRepo.anonymize`), which is the clinic's act and not this one.
+     */
+    fun refuseConsent(session: Session) {
+        consents.record(session.clinicId, patientOf(session), granted = false)
+        pendingBookingRepo?.delete(session.clinicId, session.id)
+        appendTurn(session, auditTurn(kind = "consent_refused", nodeId = "", userText = null), status = "cancelled")
+    }
+
+    private fun patientOf(session: Session): Long =
+        checkNotNull(session.patientId) { "session ${session.id} has no patient to hold a consent decision" }
 
     /**
      * AC-PWVTT4.3 — switch the active language for an existing session.

@@ -1,0 +1,9 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "ConsentRequest",
+            "clinicName": "Клиника Здоровье"
+        }
+    ]
+}

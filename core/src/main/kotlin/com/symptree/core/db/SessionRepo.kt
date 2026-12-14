@@ -336,6 +336,9 @@ class SessionRepo(private val database: PostgresDatabase) {
      * since that session's own row holds it anyway; a patient account id is not
      * PII and stays with its account.
      *
+     * The clinic's consent decisions for the patient go too, once no session of
+     * theirs is left at this clinic (issue #12).
+     *
      * The placeholder embeds the row id so two anonymized sessions in the same
      * `(platform, clinic)` never collide on the `sessions_active_unique` partial
      * index (which still binds any row left in `status = 'active'`).
@@ -378,6 +381,7 @@ class SessionRepo(private val database: PostgresDatabase) {
             ps.setLong(2, clinicId)
             ps.executeUpdate()
         }
+        before.patientId?.let { conn.forgetConsentWithNoSessionLeft(clinicId, it) }
         conn.forgetErasedIdentity(before)
         changed
     }
