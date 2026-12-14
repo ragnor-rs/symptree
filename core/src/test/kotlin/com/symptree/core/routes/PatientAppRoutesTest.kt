@@ -3,17 +3,24 @@ package com.symptree.core.routes
 import com.symptree.core.Fixtures
 import com.symptree.core.auth.IssuedPatientToken
 import com.symptree.core.auth.PatientTokenService
+import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.DeviceTokenRepo
+import com.symptree.core.db.ExternalIdentity
+import com.symptree.core.db.IdentityProofRepo
 import com.symptree.core.db.PatientAccountRepo
+import com.symptree.core.db.ReminderRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.integration.PostgresTestSupport
 import com.symptree.core.model.Clinic
+import com.symptree.core.model.IdentityKind
+import com.symptree.core.patient.IdentityProofService
 import com.symptree.core.plugins.configureSerialization
 import com.symptree.core.plugins.configureStatusPages
 import com.symptree.core.push.DeviceToken
 import com.symptree.core.push.PushProvider
+import com.symptree.core.scheduler.ReminderKind
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -27,18 +34,23 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.sql.Timestamp
+import java.time.Clock
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 /**
  * FR-TT7WZ2, issue #21 — the patient app registers and removes device tokens for
  * its signed-in account, and fetches a booking's details when a push is opened.
+ * Issue #14 — the signed-in patient lists and cancels their own bookings at the
+ * clinic, and nobody else's.
  * Authenticated by the patient token alone; driven over HTTP against Postgres.
  */
 class PatientAppRoutesTest {
@@ -83,18 +95,53 @@ class PatientAppRoutesTest {
             setBody(body)
         }
 
-    private fun insertBooking(clinicId: Long, sessionId: Long): Long =
+    private fun insertBooking(clinicId: Long, sessionId: Long, at: Instant = slotAt, doctor: String = "dr-1"): Long =
         PostgresTestSupport.database().getConnection().use { conn ->
             conn.prepareStatement(
                 "INSERT INTO bookings (clinic_id, session_id, source_id, external_doctor_id, specialist_code, " +
-                    "slot_at, slot_end) VALUES (?, ?, 'internal', 'dr-1', 'therapist', ?, ?) RETURNING id",
+                    "slot_at, slot_end) VALUES (?, ?, 'internal', ?, 'therapist', ?, ?) RETURNING id",
             ).use { ps ->
                 ps.setLong(1, clinicId)
                 ps.setLong(2, sessionId)
-                ps.setTimestamp(3, Timestamp.from(slotAt))
-                ps.setTimestamp(4, Timestamp.from(slotAt.plusSeconds(1800)))
+                ps.setString(3, doctor)
+                ps.setTimestamp(4, Timestamp.from(at))
+                ps.setTimestamp(5, Timestamp.from(at.plusSeconds(1800)))
                 ps.executeQuery().use { rs -> rs.next(); rs.getLong(1) }
             }
+        }
+
+    private fun statusOf(bookingId: Long): String =
+        PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT status FROM bookings WHERE id = ?").use { ps ->
+                ps.setLong(1, bookingId)
+                ps.executeQuery().use { rs -> rs.next(); rs.getString(1) }
+            }
+        }
+
+    /** A token for an account at [clinicId] of the person who showed they control the Telegram id [telegramId]. */
+    private fun issueForTelegramUser(clinicId: Long, telegramId: String): IssuedPatientToken {
+        val db = PostgresTestSupport.database()
+        val proofs = IdentityProofService(
+            IdentityProofRepo(db),
+            PiiCipher("0123456789abcdef0123456789abcdef".toByteArray()),
+            Clock.systemUTC(),
+        )
+        val challenge = assertNotNull(proofs.challenge(ExternalIdentity(IdentityKind.TELEGRAM, telegramId)))
+        val proven = assertNotNull(proofs.verify(challenge.proofId, challenge.code))
+        val account = PatientAccountRepo(db).createAccountFor(clinicId, proven)
+        return requireNotNull(patientTokens.issue(clinicId, account))
+    }
+
+    private suspend fun ApplicationTestBuilder.listedIds(slug: String, token: String): List<Long> {
+        val response = client.get("/api/v1/clinics/$slug/patient/bookings") { header("Authorization", "Bearer $token") }
+        assertEquals(HttpStatusCode.OK, response.status)
+        return Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("bookings").jsonArray
+            .map { it.jsonObject.getValue("id").jsonPrimitive.long }
+    }
+
+    private suspend fun ApplicationTestBuilder.cancel(slug: String, token: String?, bookingId: Long): HttpResponse =
+        client.post("/api/v1/clinics/$slug/patient/bookings/$bookingId/cancel") {
+            if (token != null) header("Authorization", "Bearer $token")
         }
 
     @Test
@@ -245,5 +292,178 @@ class PatientAppRoutesTest {
         }
 
         assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    // --- Issue #14: the patient's own bookings ---
+
+    @Test
+    fun `a patient lists their own bookings at the clinic, from every channel, oldest slot first`() = testApplication {
+        installApp()
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val viaApp = sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru")
+        val viaTelegram = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru")
+        val later = insertBooking(clinic.id, viaApp, at = slotAt.plusSeconds(7200))
+        val earlier = insertBooking(clinic.id, viaTelegram)
+
+        val response = client.get("/api/v1/clinics/app-clinic/patient/bookings") {
+            header("Authorization", "Bearer ${owner.token}")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val rows = Json.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("bookings").jsonArray
+        assertEquals(listOf(earlier, later), rows.map { it.jsonObject.getValue("id").jsonPrimitive.long })
+        val first = rows.first().jsonObject
+        assertEquals(
+            setOf("id", "status", "doctor_name", "slot_at", "slot_end", "clinic_zone"),
+            first.keys,
+        )
+        assertEquals("confirmed", first.getValue("status").jsonPrimitive.content)
+        assertEquals(slotAt.toEpochMilli(), first.getValue("slot_at").jsonPrimitive.long)
+    }
+
+    @Test
+    fun `the list holds nothing of another patient or of the same person at another clinic`() = testApplication {
+        installApp()
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val stranger = issue(clinic.id)
+        val own = insertBooking(clinic.id, sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru"))
+        insertBooking(
+            clinic.id,
+            sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", stranger.accountId.toString(), "ru"),
+            doctor = "dr-2",
+        )
+        insertBooking(clinic.id, sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-stranger", "ru"), doctor = "dr-3")
+        // The same person, known by the same Telegram id, booked at another clinic too.
+        val elsewhere = insertBooking(
+            otherClinic.id,
+            sessionRepo.insertActive(otherClinic.id, "TELEGRAM", "tg-owner", "ru"),
+            doctor = "dr-elsewhere",
+        )
+        val ownerElsewhere = issueForTelegramUser(otherClinic.id, "tg-owner")
+
+        assertEquals(listOf(own), listedIds("app-clinic", owner.token))
+        assertEquals(listOf(elsewhere), listedIds("other-clinic", ownerElsewhere.token))
+        assertEquals(emptyList(), listedIds("app-clinic", issue(clinic.id).token))
+    }
+
+    @Test
+    fun `the list is refused without a live token of this clinic`() = testApplication {
+        installApp()
+        val path = "/api/v1/clinics/app-clinic/patient/bookings"
+        val revoked = issue(clinic.id).also { patientTokens.revoke(it.token) }
+        val foreign = issue(otherClinic.id)
+
+        assertEquals(HttpStatusCode.Unauthorized, client.get(path).status)
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.get(path) { header("Authorization", "Bearer ${revoked.token}") }.status,
+        )
+        assertEquals(
+            HttpStatusCode.Forbidden,
+            client.get(path) { header("Authorization", "Bearer ${foreign.token}") }.status,
+        )
+    }
+
+    @Test
+    fun `a patient fetches a booking they made on another channel`() = testApplication {
+        installApp()
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val bookingId = insertBooking(clinic.id, sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru"))
+
+        val response = client.get("/api/v1/clinics/app-clinic/patient/bookings/$bookingId") {
+            header("Authorization", "Bearer ${owner.token}")
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+    }
+
+    @Test
+    fun `a patient cancels their own confirmed booking, which frees the slot`() = testApplication {
+        installApp()
+        val owner = issue(clinic.id)
+        val session = sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru")
+        val bookingId = insertBooking(clinic.id, session)
+
+        val response = cancel("app-clinic", owner.token, bookingId)
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        val json = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+        assertEquals(bookingId, json.getValue("id").jsonPrimitive.long)
+        assertEquals("cancelled", json.getValue("status").jsonPrimitive.content)
+        assertEquals("cancelled", statusOf(bookingId))
+        // The double-booking guard holds confirmed rows only, so the same doctor and slot book again.
+        val again = insertBooking(clinic.id, session)
+        assertEquals("confirmed", statusOf(again))
+    }
+
+    @Test
+    fun `a cancelled booking's reminders are sent on no channel, and another booking's still are`() = testApplication {
+        installApp()
+        val reminders = ReminderRepo(PostgresTestSupport.database())
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val viaApp = sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru")
+        val viaTelegram = sessionRepo.insertActive(clinic.id, "TELEGRAM", "tg-owner", "ru")
+        val keptSlot = slotAt.plusSeconds(7200)
+        val appBooking = insertBooking(clinic.id, viaApp)
+        val telegramBooking = insertBooking(clinic.id, viaTelegram, doctor = "dr-2")
+        insertBooking(clinic.id, viaTelegram, at = keptSlot)
+        fun remind(session: Long, at: Instant) = reminders.insertFromSession(
+            session, clinic.id, ReminderKind.PRE_VISIT_24H, at.minusSeconds(86_400), "dr", at, "Asia/Almaty",
+        )
+        val ofApp = remind(viaApp, slotAt)
+        val ofTelegram = remind(viaTelegram, slotAt)
+        val ofKept = remind(viaTelegram, keptSlot)
+
+        assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, appBooking).status)
+        assertEquals(HttpStatusCode.OK, cancel("app-clinic", owner.token, telegramBooking).status)
+
+        assertEquals("cancelled", reminders.statusOf(ofApp))
+        assertEquals("cancelled", reminders.statusOf(ofTelegram))
+        assertEquals(listOf(ofKept), reminders.claimDueBatch(keptSlot, limit = 50).map { it.id })
+        assertEquals(emptyList(), reminders.claimDuePushBatch(keptSlot, limit = 50).map { it.id })
+    }
+
+    @Test
+    fun `a patient cannot cancel another patient's booking or one at another clinic`() = testApplication {
+        installApp()
+        val owner = issueForTelegramUser(clinic.id, "tg-owner")
+        val stranger = issue(clinic.id)
+        val strangers = insertBooking(
+            clinic.id,
+            sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", stranger.accountId.toString(), "ru"),
+        )
+        // The owner's own booking, but at another clinic: out of reach of this clinic's token.
+        val elsewhere = insertBooking(
+            otherClinic.id,
+            sessionRepo.insertActive(otherClinic.id, "TELEGRAM", "tg-owner", "ru"),
+            doctor = "dr-elsewhere",
+        )
+
+        assertEquals(HttpStatusCode.NotFound, cancel("app-clinic", owner.token, strangers).status)
+        assertEquals(HttpStatusCode.NotFound, cancel("app-clinic", owner.token, elsewhere).status)
+        assertEquals(HttpStatusCode.Forbidden, cancel("other-clinic", owner.token, elsewhere).status)
+        assertEquals(HttpStatusCode.Unauthorized, cancel("app-clinic", null, strangers).status)
+        assertEquals(HttpStatusCode.NotFound, cancel("app-clinic", owner.token, 999_999).status)
+        assertEquals("confirmed", statusOf(strangers))
+        assertEquals("confirmed", statusOf(elsewhere))
+    }
+
+    @Test
+    fun `a booking that is not confirmed cannot be cancelled`() = testApplication {
+        installApp()
+        val owner = issue(clinic.id)
+        val bookingId = insertBooking(
+            clinic.id,
+            sessionRepo.insertActive(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "ru"),
+        )
+        cancel("app-clinic", owner.token, bookingId)
+
+        val second = cancel("app-clinic", owner.token, bookingId)
+
+        assertEquals(HttpStatusCode.Conflict, second.status)
+        assertEquals(
+            "not_cancellable",
+            Json.parseToJsonElement(second.bodyAsText()).jsonObject.getValue("error").jsonPrimitive.content,
+        )
     }
 }

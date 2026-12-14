@@ -1,5 +1,6 @@
 package com.symptree.core.routes
 
+import com.symptree.core.db.BookingListRow
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.DeviceTokenRepo
@@ -45,6 +46,12 @@ private data class PatientBookingResponse(
     @SerialName("clinic_zone") val clinicZone: String,
 )
 
+@Serializable
+private data class PatientBookingsResponse(val bookings: List<PatientBookingResponse>)
+
+@Serializable
+private data class PatientBookingCancelledResponse(val id: Long, val status: String)
+
 private const val PATIENT_BEARER_PREFIX = "Bearer "
 
 /** Longer than any FCM or APNs registration token or app id; a longer value is refused. */
@@ -73,9 +80,17 @@ private val APP_ID_CHARS = Regex("[A-Za-z0-9._-]+")
  *    registered moves to this account.
  *  - `POST /api/v1/clinics/{slug}/patient/device-tokens/remove` `{provider, token}`
  *    → 204, whether or not it was registered.
- *  - `GET /api/v1/clinics/{slug}/patient/bookings/{id}` → 200 with the booking's
- *    details, which a push leaves out (AC-TT7WZ2.8). A booking of another account
- *    or clinic → 404 `booking_not_found`, as an absent one.
+ *  - `GET /api/v1/clinics/{slug}/patient/bookings` → 200 `{bookings: [...]}`, every
+ *    booking the token's patient made at this clinic, on any channel, oldest slot
+ *    first (issue #14).
+ *  - `GET /api/v1/clinics/{slug}/patient/bookings/{id}` → 200 with one of those
+ *    bookings' details, which a push leaves out (AC-TT7WZ2.8). A booking of another
+ *    patient or clinic → 404 `booking_not_found`, as an absent one.
+ *  - `POST /api/v1/clinics/{slug}/patient/bookings/{id}/cancel` → 200
+ *    `{id, status: "cancelled"}`, through the admin cancel's own update, so the
+ *    slot is freed and its reminders reach nobody (issue #14). A booking of another
+ *    patient or clinic → 404 `booking_not_found`; one that is not confirmed → 409
+ *    `not_cancellable`.
  */
 fun Route.patientAppRoutes(
     clinicRepo: ClinicRepo,
@@ -122,19 +137,40 @@ fun Route.patientAppRoutes(
             call.respond(HttpStatusCode.NotFound, PatientAppErrorResponse("booking_not_found"))
             return@get
         }
-        call.respond(
-            HttpStatusCode.OK,
-            PatientBookingResponse(
-                id = booking.id,
-                status = booking.status,
-                doctorName = booking.doctorName,
-                slotAt = booking.slotAt,
-                slotEnd = booking.slotEnd,
-                clinicZone = clinicZone(clinic),
-            ),
-        )
+        call.respond(HttpStatusCode.OK, booking.toResponse(clinicZone(clinic)))
+    }
+
+    get("/api/v1/clinics/{slug}/patient/bookings") {
+        val (clinic, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@get
+        val zone = clinicZone(clinic)
+        val own = bookings.listForPatientAccount(patient.clinicId, patient.accountId)
+        call.respond(HttpStatusCode.OK, PatientBookingsResponse(own.map { it.toResponse(zone) }))
+    }
+
+    post("/api/v1/clinics/{slug}/patient/bookings/{id}/cancel") {
+        val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
+        val own = call.parameters["id"]?.toLongOrNull()
+            ?.let { bookings.findForPatientAccount(patient.clinicId, patient.accountId, it) }
+        if (own == null) {
+            call.respond(HttpStatusCode.NotFound, PatientAppErrorResponse("booking_not_found"))
+            return@post
+        }
+        if (bookings.cancelById(patient.clinicId, own.id) == null) {
+            call.respond(HttpStatusCode.Conflict, PatientAppErrorResponse("not_cancellable"))
+            return@post
+        }
+        call.respond(HttpStatusCode.OK, PatientBookingCancelledResponse(id = own.id, status = "cancelled"))
     }
 }
+
+private fun BookingListRow.toResponse(clinicZone: String) = PatientBookingResponse(
+    id = id,
+    status = status,
+    doctorName = doctorName,
+    slotAt = slotAt,
+    slotEnd = slotEnd,
+    clinicZone = clinicZone,
+)
 
 private fun validField(value: String, chars: Regex): Boolean =
     value.length <= MAX_DEVICE_FIELD_LENGTH && chars.matches(value)
