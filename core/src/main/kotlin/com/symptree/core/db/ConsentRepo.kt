@@ -1,5 +1,6 @@
 package com.symptree.core.db
 
+import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
 
@@ -83,4 +84,22 @@ class ConsentRepo(private val database: PostgresDatabase) : ConsentLedger {
         granted = getBoolean("granted"),
         decidedAt = getTimestamp("decided_at").toInstant(),
     )
+}
+
+/**
+ * After a session is anonymized, remove the clinic's consent decisions for its
+ * patient when no session of theirs is left at that clinic: with nothing of the
+ * patient's kept there, the clinic keeps no record that they were its patient,
+ * and they are asked again if they come back. Runs on [this] connection, in the
+ * erasure's transaction.
+ */
+internal fun Connection.forgetConsentWithNoSessionLeft(clinicId: Long, patientId: Long) {
+    prepareStatement(
+        "DELETE FROM patient_consents c WHERE c.clinic_id = ? AND c.patient_id = ? AND NOT EXISTS " +
+            "(SELECT 1 FROM sessions s WHERE s.clinic_id = c.clinic_id AND s.patient_id = c.patient_id)",
+    ).use { ps ->
+        ps.setLong(1, clinicId)
+        ps.setLong(2, patientId)
+        ps.executeUpdate()
+    }
 }

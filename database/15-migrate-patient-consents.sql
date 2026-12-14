@@ -3,15 +3,15 @@
 --
 -- A `patient_consents` row is one decision one patient made at one clinic:
 -- consent given (`granted`) or refused / withdrawn (`NOT granted`), with the
--- moment it was made. Rows are only ever added, so the table is the record of
--- every decision; the one in force for a patient at a clinic is the newest row.
+-- moment it was made. A decision is never changed, only followed by a newer row;
+-- the one in force for a patient at a clinic is the newest.
 -- No row means the patient has never been asked there, which the ingress
 -- endpoint treats as no consent.
 --
 -- The patient is the global one (14): consent given in one channel covers every
 -- channel the same person uses at that clinic, and says nothing about another
--- clinic. The row carries no PII, and goes with its patient when an erasure
--- removes them.
+-- clinic. The row carries no PII. An erasure removes a clinic's rows for a
+-- patient once no session of theirs is left at that clinic.
 -- Applies on top of 14.
 
 CREATE TABLE patient_consents (

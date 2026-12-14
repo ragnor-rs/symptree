@@ -6,6 +6,7 @@ import com.symptree.core.llm.LlmRejectedException
 import com.symptree.core.symptomizer.ConclusionNode
 import com.symptree.core.symptomizer.LanguageNotAllowedException
 import com.symptree.core.symptomizer.PromptOption
+import com.symptree.core.symptomizer.Session
 import com.symptree.core.symptomizer.SessionService
 import com.symptree.core.symptomizer.StepResult
 import com.symptree.core.model.Clinic
@@ -58,13 +59,7 @@ private val WELCOME_GOALS = listOf(
  *  - `user.platform` must be a [Platform] value (else 400 `unknown_platform`).
  *    `PATIENT_ACCOUNT` also needs a live patient token for this clinic and this
  *    account (see [patientAuthorized]).
- *  - Consent (issue #12): until the patient has consent in force at this clinic,
- *    every turn except a language switch answers [IngressOutcomeDto.ConsentRequest],
- *    and what the turn carried is neither stored nor sent to the LLM. A language
- *    switch is followed by the request in the new language. `consent:give`
- *    records consent and shows the welcome menu; `consent:refuse` records the
- *    refusal, ends the session and answers [IngressOutcomeDto.ConsentRefused].
- *    `/consent` asks again at any time, so a patient can confirm or withdraw.
+ *  - Consent (issue #12) comes first: see [consentResponse].
  *  - `/start` or empty payload → [IngressOutcomeDto.Welcome].
  *  - `callbackData = "goal:<id>"` → [IngressOutcomeDto.GoalPrompt].
  *  - `callbackData = "tree:<id>"` before a tree is picked → starts that tree's
@@ -130,31 +125,12 @@ fun Route.botIngressRoutes(
             val isLanguageOp = request.text == "/language" ||
                 request.callbackData?.startsWith("lang:") == true
 
-            // Issue #12 — consent comes before everything but a language switch.
-            val consented = sessionService.hasConsent(clinic.id, request.user.platform, request.user.id)
-            val isConsentTurn = request.text == CONSENT_COMMAND ||
-                request.callbackData?.startsWith(CONSENT_CALLBACK_PREFIX) == true
-            if (isConsentTurn || (!consented && !isLanguageOp)) {
-                val session = sessionService.startOrResume(
-                    clinicId = clinic.id,
-                    platform = request.user.platform,
-                    platformUserId = request.user.id,
-                    languageHint = latest?.language ?: request.user.languageCode,
-                )
-                val outcome = when (request.callbackData) {
-                    CONSENT_GIVE -> {
-                        sessionService.giveConsent(session)
-                        IngressOutcomeDto.Welcome(WELCOME_GOALS)
-                    }
-                    CONSENT_REFUSE -> {
-                        sessionService.refuseConsent(session)
-                        IngressOutcomeDto.ConsentRefused
-                    }
-                    else -> IngressOutcomeDto.ConsentRequest(clinic.name)
-                }
-                call.respond(HttpStatusCode.OK, response(session.language, outcome))
+            // Issue #12 — consent comes before everything else.
+            consentResponse(request, clinic, latest, sessionService)?.let {
+                call.respond(HttpStatusCode.OK, it)
                 return@post
             }
+
             if (isPostConclusion && request.text != "/start" &&
                 request.callbackData?.startsWith("goal:") != true &&
                 !isLanguageOp
@@ -239,21 +215,68 @@ fun Route.botIngressRoutes(
                 }
             }
 
-            // A patient who switched language before consenting is asked for
-            // consent straight away, in the language they just chose.
-            if (!consented && outcome is IngressOutcomeDto.LanguageChanged) {
-                call.respond(
-                    HttpStatusCode.OK,
-                    IngressResponseDto(
-                        lang = outcome.language,
-                        outcomes = listOf(outcome, IngressOutcomeDto.ConsentRequest(clinic.name)),
-                    ),
-                )
-                return@post
-            }
-
             call.respond(HttpStatusCode.OK, response(lang, outcome))
         }
+    }
+}
+
+/**
+ * Issue #12 — the consent gate. Returns the answer to this turn, or `null` when
+ * the patient has consent in force and the turn is not about consent, in which
+ * case the turn is handled as usual.
+ *
+ * With no consent in force the turn never reaches anything else: `/language`
+ * shows the picker, a `lang:<code>` tap switches the language and is followed by
+ * the request in it, and every other turn is answered with the request alone. A
+ * session is opened only where the turn has something to record (a decision, or
+ * a language choice), so being asked leaves no row behind and does not disturb
+ * what the patient's last session was.
+ */
+private fun consentResponse(
+    request: IngressRequest,
+    clinic: Clinic,
+    latest: Session?,
+    sessionService: SessionService,
+): IngressResponseDto? {
+    val callback = request.callbackData
+    val consented = sessionService.hasConsent(clinic.id, request.user.platform, request.user.id)
+    val isConsentTurn = request.text == CONSENT_COMMAND || callback?.startsWith(CONSENT_CALLBACK_PREFIX) == true
+    if (consented && !isConsentTurn) return null
+
+    fun session() = sessionService.startOrResume(
+        clinicId = clinic.id,
+        platform = request.user.platform,
+        platformUserId = request.user.id,
+        languageHint = latest?.language ?: request.user.languageCode,
+    )
+    val ask = IngressOutcomeDto.ConsentRequest(clinic.name)
+    // The language a turn that opens no session is answered in: the same one a
+    // session opened now would get.
+    val lang = latest?.language
+        ?: request.user.languageCode?.takeIf { it in clinic.allowedLanguages }
+        ?: clinic.defaultLanguage
+    return when {
+        callback == CONSENT_GIVE -> {
+            val session = session()
+            sessionService.giveConsent(session)
+            response(session.language, IngressOutcomeDto.Welcome(WELCOME_GOALS))
+        }
+        callback == CONSENT_REFUSE -> {
+            val session = session()
+            sessionService.refuseConsent(session)
+            response(session.language, IngressOutcomeDto.ConsentRefused)
+        }
+        !consented && callback?.startsWith("lang:") == true -> {
+            val session = session()
+            val switched = handleLanguageSwitch(session.id, callback.removePrefix("lang:"), sessionService)
+            IngressResponseDto(
+                lang = (switched as? IngressOutcomeDto.LanguageChanged)?.language ?: session.language,
+                outcomes = listOf(switched, ask),
+            )
+        }
+        !consented && callback.isNullOrBlank() && request.text == "/language" ->
+            response(lang, IngressOutcomeDto.LanguagePicker(clinic.allowedLanguages))
+        else -> response(lang, ask)
     }
 }
 

@@ -121,17 +121,30 @@ class SessionService(
     fun hasConsent(clinicId: Long, platform: String, platformUserId: String): Boolean =
         consents.latestForIdentity(clinicId, platform.uppercase(), platformUserId)?.granted == true
 
-    /** Issue #12 — record that the session's patient gave consent at the session's clinic. */
+    /**
+     * Issue #12 — record that the session's patient gave consent at the session's
+     * clinic. The patient is shown the welcome menu next, so a walk or a slot
+     * proposal the session had under way is ended with it rather than left
+     * behind a menu that no longer shows it.
+     */
     fun giveConsent(session: Session) {
         consents.record(session.clinicId, patientOf(session), granted = true)
-        appendTurn(session, auditTurn(kind = "consent_given", nodeId = "", userText = null))
+        val underWay = session.currentAlgorithmId != null || pendingBooking(session) != null
+        pendingBookingRepo?.delete(session.clinicId, session.id)
+        appendTurn(
+            session = session,
+            turn = auditTurn(kind = "consent_given", nodeId = "", userText = null),
+            status = if (underWay) "cancelled" else null,
+        )
     }
 
     /**
      * Issue #12 — record that the session's patient refused or withdrew consent
      * at the session's clinic, and end the session: a slot it was holding for
      * confirmation is released and the session is cancelled, so nothing further
-     * is asked or stored on it.
+     * is asked or stored on it. Nothing else changes: a booking already confirmed
+     * and its reminders stand, and what was stored before is removed by erasure
+     * (`SessionRepo.anonymize`), which is the clinic's act and not this one.
      */
     fun refuseConsent(session: Session) {
         consents.record(session.clinicId, patientOf(session), granted = false)
