@@ -1,6 +1,7 @@
 package com.symptree.core.db
 
 import com.symptree.core.model.IdentityKind
+import java.sql.Connection
 
 /**
  * The patient a live token stands for: one account, in the one clinic it belongs
@@ -47,7 +48,30 @@ class PatientAccountRepo(private val database: PostgresDatabase) {
      */
     fun createAccountFor(clinicId: Long, owner: ProvenIdentity): Long = database.inTransaction { conn ->
         val patientId = conn.resolveOrCreatePatient(owner.identity.kind.name, owner.identity.value)
-        val accountId = conn.prepareStatement(
+        conn.insertAccountFor(patientId, clinicId)
+    }
+
+    /**
+     * The account in [clinicId] of the person who showed they control [owner]
+     * (issue #35): the oldest one the patient holding that identity already has
+     * at this clinic, so signing in again lands on the same account, or a new
+     * one as [createAccountFor] makes it.
+     */
+    fun accountFor(clinicId: Long, owner: ProvenIdentity): Long = database.inTransaction { conn ->
+        val patientId = conn.resolveOrCreatePatient(owner.identity.kind.name, owner.identity.value)
+        conn.prepareStatement(
+            "SELECT a.id FROM patient_identities i JOIN patient_accounts a ON a.id::text = i.value " +
+                "WHERE i.patient_id = ? AND i.kind = ? AND a.clinic_id = ? ORDER BY a.id LIMIT 1",
+        ).use { ps ->
+            ps.setLong(1, patientId)
+            ps.setString(2, IdentityKind.PATIENT_ACCOUNT.name)
+            ps.setLong(3, clinicId)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else null }
+        } ?: conn.insertAccountFor(patientId, clinicId)
+    }
+
+    private fun Connection.insertAccountFor(patientId: Long, clinicId: Long): Long {
+        val accountId = prepareStatement(
             "INSERT INTO patient_accounts (clinic_id) VALUES (?) RETURNING id",
         ).use { ps ->
             ps.setLong(1, clinicId)
@@ -56,7 +80,7 @@ class PatientAccountRepo(private val database: PostgresDatabase) {
                 rs.getLong("id")
             }
         }
-        conn.prepareStatement(
+        prepareStatement(
             "INSERT INTO patient_identities (patient_id, kind, value) VALUES (?, ?, ?)",
         ).use { ps ->
             ps.setLong(1, patientId)
@@ -64,7 +88,7 @@ class PatientAccountRepo(private val database: PostgresDatabase) {
             ps.setString(3, accountId.toString())
             ps.executeUpdate()
         }
-        accountId
+        return accountId
     }
 
     /** Whether [accountId] exists and belongs to [clinicId]. */
@@ -80,13 +104,29 @@ class PatientAccountRepo(private val database: PostgresDatabase) {
         }
     }
 
-    fun insertToken(accountId: Long, tokenHash: String) {
+    /** Store a token's hash for [accountId]. Returns the `patient_tokens` row id. */
+    fun insertToken(accountId: Long, tokenHash: String): Long {
         database.getConnection().use { conn ->
             conn.prepareStatement(
-                "INSERT INTO patient_tokens (account_id, token_hash) VALUES (?, ?)",
+                "INSERT INTO patient_tokens (account_id, token_hash) VALUES (?, ?) RETURNING id",
             ).use { ps ->
                 ps.setLong(1, accountId)
                 ps.setString(2, tokenHash)
+                ps.executeQuery().use { rs ->
+                    check(rs.next()) { "INSERT ... RETURNING produced no row" }
+                    return rs.getLong(1)
+                }
+            }
+        }
+    }
+
+    /** Revoke the token row [tokenId]. Unknown and already-revoked rows are not an error. */
+    fun revokeById(tokenId: Long) {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "UPDATE patient_tokens SET revoked_at = NOW() WHERE id = ? AND revoked_at IS NULL",
+            ).use { ps ->
+                ps.setLong(1, tokenId)
                 ps.executeUpdate()
             }
         }

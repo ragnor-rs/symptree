@@ -204,6 +204,24 @@ class IngressRendererTest {
     }
 
     @Test
+    fun `SignedIn names the clinic and offers to take the sign-in back`() {
+        val ru = menu(renderer.render("ru", IngressOutcome.SignedIn("Клиника Здоровье", 42)).single())
+        val kk = menu(renderer.render("kk", IngressOutcome.SignedIn("Денсаулық", 42)).single())
+        assertTrue(ru.text.contains("«Клиника Здоровье»") && ru.text.contains("вошли"), "got ${ru.text}")
+        assertTrue(kk.text.contains("«Денсаулық»") && kk.text.contains("кірдіңіз"), "got ${kk.text}")
+        assertEquals(listOf(MenuOption("signin:revoke:42", "Это не я — выйти")), ru.options)
+        assertEquals(listOf(MenuOption("signin:revoke:42", "Бұл мен емеспін — шығу")), kk.options)
+    }
+
+    @Test
+    fun `SignInExpired and SignInRevoked say so in the session language`() {
+        assertTrue(text(renderer.render("ru", IngressOutcome.SignInExpired).single()).contains("недействительна"))
+        assertTrue(text(renderer.render("kk", IngressOutcome.SignInExpired).single()).contains("жарамсыз"))
+        assertTrue(text(renderer.render("ru", IngressOutcome.SignInRevoked).single()).contains("Вход отменён"))
+        assertTrue(text(renderer.render("kk", IngressOutcome.SignInRevoked).single()).contains("Кіру тоқтатылды"))
+    }
+
+    @Test
     fun `ConsentRefused says the conversation is over, in the session language`() {
         val ru = text(renderer.render("ru", IngressOutcome.ConsentRefused).single())
         val kk = text(renderer.render("kk", IngressOutcome.ConsentRefused).single())

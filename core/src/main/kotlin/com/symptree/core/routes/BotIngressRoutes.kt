@@ -3,6 +3,7 @@ package com.symptree.core.routes
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.PatientIdentity
 import com.symptree.core.llm.LlmRejectedException
+import com.symptree.core.patient.PatientSignInService
 import com.symptree.core.symptomizer.ConclusionNode
 import com.symptree.core.symptomizer.LanguageNotAllowedException
 import com.symptree.core.symptomizer.PromptOption
@@ -38,6 +39,11 @@ private const val CONSENT_CALLBACK_PREFIX = "consent:"
 private const val CONSENT_GIVE = "consent:give"
 private const val CONSENT_REFUSE = "consent:refuse"
 
+/** Issue #35 — the Telegram deep-link turn that signs in to the clinic's app, and the tap that takes it back. */
+private const val START_COMMAND = "/start"
+private const val SIGN_IN_START = "$START_COMMAND ${PatientSignInService.TELEGRAM_START_PREFIX}"
+private const val SIGN_IN_REVOKE_PREFIX = "signin:revoke:"
+
 /** The clinic's enabled goals offered on the welcome menu (M2: a fixed set). */
 private val WELCOME_GOALS = listOf(
     GoalKey.SYMPTOM_CONSULTATION,
@@ -55,7 +61,11 @@ private val WELCOME_GOALS = listOf(
  * strings, icons, datetime formatting, layout). No localization key, catalog
  * key, or finished chrome string crosses this wire.
  *
- *  - Auth: shared-secret via the `X-API-Key` header. Missing/wrong → 401.
+ *  - Auth: shared-secret via the `X-API-Key` header. Missing/wrong → 401,
+ *    except that a `PATIENT_ACCOUNT` turn may carry no secret at all and is
+ *    then authenticated by its patient token alone (issue #35).
+ *  - A Telegram `/start signin_<secret>` signs in to the clinic's app (issue
+ *    #35): see [signInResponse].
  *  - `user.platform` must be a [Platform] value (else 400 `unknown_platform`).
  *    `PATIENT_ACCOUNT` also needs a live patient token for this clinic and this
  *    account (see [patientAuthorized]).
@@ -74,11 +84,17 @@ fun Route.botIngressRoutes(
     sessionService: SessionService,
     botIngressSharedSecret: String,
     resolvePatient: (String) -> PatientIdentity? = { null },
+    signIn: PatientSignInService? = null,
 ) {
     route("/api/v1/clinics/{slug}/bot/ingress") {
         post {
+            // Issue #35 — the ingress secret is required for every platform but
+            // PATIENT_ACCOUNT, whose patient token alone authenticates a turn (an
+            // app on the patient's device cannot hold the secret). A secret that
+            // is presented must still be the right one.
             val presented = call.request.headers[BOT_INGRESS_SECRET_HEADER]
-            if (presented.isNullOrBlank() || presented != botIngressSharedSecret) {
+            val hasSecret = !presented.isNullOrBlank() && presented == botIngressSharedSecret
+            if (!presented.isNullOrBlank() && !hasSecret) {
                 call.respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("unauthorized"))
                 return@post
             }
@@ -87,10 +103,17 @@ fun Route.botIngressRoutes(
             val request = try {
                 call.receive<IngressRequest>()
             } catch (e: Exception) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    BotIngressErrorResponse("invalid_body", detail = e.message),
-                )
+                if (hasSecret) {
+                    call.respond(HttpStatusCode.BadRequest, BotIngressErrorResponse("invalid_body", detail = e.message))
+                } else {
+                    call.respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("unauthorized"))
+                }
+                return@post
+            }
+
+            val platform = Platform.fromWire(request.user.platform)
+            if (!hasSecret && platform != Platform.PATIENT_ACCOUNT) {
+                call.respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("unauthorized"))
                 return@post
             }
 
@@ -100,7 +123,6 @@ fun Route.botIngressRoutes(
                 return@post
             }
 
-            val platform = Platform.fromWire(request.user.platform)
             if (platform == null) {
                 call.respond(HttpStatusCode.BadRequest, BotIngressErrorResponse("unknown_platform"))
                 return@post
@@ -124,6 +146,16 @@ fun Route.botIngressRoutes(
             val isPostConclusion = latest != null && latest.status == "concluded"
             val isLanguageOp = request.text == "/language" ||
                 request.callbackData?.startsWith("lang:") == true
+
+            // Issue #35 — a Telegram sign-in to the clinic's app is the person's
+            // own act on their own identity, not a consultation: it is answered
+            // before the consent gate and opens no session.
+            if (platform == Platform.TELEGRAM && signIn != null) {
+                signInResponse(request, clinic, latest, signIn)?.let {
+                    call.respond(HttpStatusCode.OK, it)
+                    return@post
+                }
+            }
 
             // Issue #12 — consent comes before everything else.
             consentResponse(request, clinic, latest, sessionService)?.let {
@@ -278,6 +310,47 @@ private fun consentResponse(
             response(lang, IngressOutcomeDto.LanguagePicker(clinic.allowedLanguages))
         else -> response(lang, ask)
     }
+}
+
+/**
+ * Issue #35 — a Telegram sign-in turn, or `null` when this turn is not one.
+ *
+ * `/start signin_<secret>` is what Telegram sends when the person taps the
+ * deep link the app opened: the bot seeing it from this Telegram id is the
+ * approval, so the sign-in is approved at once and answered with
+ * [IngressOutcomeDto.SignedIn], which carries a way to take it back. A
+ * `signin:revoke:<id>` tap takes it back. Either answers
+ * [IngressOutcomeDto.SignInExpired] when there is nothing it applies to.
+ */
+private fun signInResponse(
+    request: IngressRequest,
+    clinic: Clinic,
+    latest: Session?,
+    signIn: PatientSignInService,
+): IngressResponseDto? {
+    val lang = latest?.language
+        ?: request.user.languageCode?.takeIf { it in clinic.allowedLanguages }
+        ?: clinic.defaultLanguage
+    val text = request.text
+    val callback = request.callbackData
+    val outcome = when {
+        text != null && text.startsWith(SIGN_IN_START) -> {
+            val payload = text.removePrefix(START_COMMAND).trim()
+            signIn.approveTelegram(payload, clinic.id, request.user.id)
+                ?.let { IngressOutcomeDto.SignedIn(clinicName = clinic.name, signInId = it.id) }
+                ?: IngressOutcomeDto.SignInExpired
+        }
+        callback != null && callback.startsWith(SIGN_IN_REVOKE_PREFIX) -> {
+            val id = callback.removePrefix(SIGN_IN_REVOKE_PREFIX).toLongOrNull()
+            if (id != null && signIn.cancelFromTelegram(id, clinic.id, request.user.id)) {
+                IngressOutcomeDto.SignInRevoked
+            } else {
+                IngressOutcomeDto.SignInExpired
+            }
+        }
+        else -> return null
+    }
+    return response(lang, outcome)
 }
 
 /**

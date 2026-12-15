@@ -114,6 +114,21 @@ sealed interface IngressOutcome {
     @SerialName("ConsentRefused")
     data object ConsentRefused : IngressOutcome
 
+    /** Issue #35 — signed in to [clinicName]'s app from this chat; offer `signin:revoke:<signInId>`. */
+    @Serializable
+    @SerialName("SignedIn")
+    data class SignedIn(val clinicName: String, val signInId: Long) : IngressOutcome
+
+    /** Issue #35 — the sign-in link was unknown, expired or used, or there was nothing to take back. */
+    @Serializable
+    @SerialName("SignInExpired")
+    data object SignInExpired : IngressOutcome
+
+    /** Issue #35 — the sign-in was taken back. */
+    @Serializable
+    @SerialName("SignInRevoked")
+    data object SignInRevoked : IngressOutcome
+
     @Serializable
     @SerialName("LanguagePicker")
     data class LanguagePicker(val allowed: List<String>) : IngressOutcome

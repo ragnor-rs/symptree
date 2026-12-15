@@ -202,4 +202,25 @@ class ClinicConfigValidatorTest {
         val result = ClinicConfigValidator.validate(req(config = cfg))
         assertTrue(result is ValidationResult.Invalid, "expected Invalid, got $result")
     }
+
+    // ---- issue #35: config.telegram_bot, which a Telegram sign-in links to ----
+
+    @Test
+    fun `a Telegram bot username passes, and so does none`() {
+        for (ok in listOf("clinic_test_bot", "SymptreeBot", "abcde")) {
+            val cfg = buildJsonObject { put("telegram_bot", JsonPrimitive(ok)) }
+            assertEquals(emptyList(), ClinicConfigValidator.validateTelegramBot(cfg), "'$ok' should pass")
+        }
+        assertEquals(emptyList(), ClinicConfigValidator.validateTelegramBot(JsonObject(emptyMap())))
+        assertEquals(emptyList(), ClinicConfigValidator.validateTelegramBot(buildJsonObject { put("telegram_bot", JsonNull) }))
+    }
+
+    @Test
+    fun `a malformed Telegram bot username fails the create request`() {
+        for (bad in listOf("@clinic_bot", "abc", "1clinic_bot", "clinic bot", "a".repeat(33))) {
+            val cfg = buildJsonObject { put("telegram_bot", JsonPrimitive(bad)) }
+            assertEquals(1, ClinicConfigValidator.validateTelegramBot(cfg).size, "'$bad' should be refused")
+            assertTrue(ClinicConfigValidator.validate(req(config = cfg)) is ValidationResult.Invalid)
+        }
+    }
 }

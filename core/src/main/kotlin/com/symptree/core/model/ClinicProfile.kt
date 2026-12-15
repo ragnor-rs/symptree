@@ -22,7 +22,16 @@ data class ClinicProfile(
     @SerialName("default_language") val defaultLanguage: String,
     @SerialName("allowed_languages") val allowedLanguages: List<String>,
     val timezone: String,
+    /** Issue #35 — the clinic's Telegram bot username, or `null`: whether the app offers Telegram sign-in. */
+    @SerialName(TELEGRAM_BOT_KEY) val telegramBot: String? = null,
 )
+
+/** The `config` key holding the username of the clinic's Telegram bot (issue #35), without the `@`. */
+const val TELEGRAM_BOT_KEY = "telegram_bot"
+
+/** The clinic's Telegram bot username, or `null` when it has set none. */
+val Clinic.telegramBot: String?
+    get() = (config[TELEGRAM_BOT_KEY] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 /**
  * The clinic's branding, read from `config.branding`. Every field is optional and
@@ -58,6 +67,7 @@ fun Clinic.toPublicProfile(): ClinicProfile {
         defaultLanguage = defaultLanguage,
         allowedLanguages = allowedLanguages,
         timezone = timezone,
+        telegramBot = telegramBot,
     )
 }
 

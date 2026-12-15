@@ -29,6 +29,10 @@ dependencies {
     // Postgres (raw JDBC — no ORM, no HikariCP)
     implementation("org.postgresql:postgresql:42.7.4")
 
+    // Sign-in email over SMTP (issue #35): the Jakarta Mail API, with Eclipse Angus as its implementation
+    implementation("jakarta.mail:jakarta.mail-api:2.1.3")
+    runtimeOnly("org.eclipse.angus:angus-mail:2.0.3")
+
     // API key hashing
     implementation("at.favre.lib:bcrypt:0.10.2")
 

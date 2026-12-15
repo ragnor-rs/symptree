@@ -43,6 +43,7 @@ class ClinicProfileContractFixturesTest {
             defaultLanguage = "ru",
             allowedLanguages = listOf("ru", "kk"),
             timezone = "Asia/Almaty",
+            telegramBot = "demo_clinic_bot",
         ),
         "unbranded" to ClinicProfile(
             slug = "plain-clinic",
