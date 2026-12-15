@@ -170,7 +170,7 @@ fun main() {
             publicClinicRoutes(clinicRepo)
             botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
-            patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, patientTokens::resolve)
+            patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, sessionRepo, consentRepo, piiCipher, patientTokens::resolve)
             adminRoutes(adminDeps)
         }
     }.start(wait = true)

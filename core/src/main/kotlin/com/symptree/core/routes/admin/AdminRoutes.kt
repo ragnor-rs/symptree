@@ -16,6 +16,8 @@ import com.symptree.core.model.Doctor
 import com.symptree.core.model.NewDoctor
 import com.symptree.core.model.Platform
 import com.symptree.core.model.timezone
+import com.symptree.core.routes.SessionTurnResponse
+import com.symptree.core.routes.decryptTurns
 import com.symptree.core.source.internal.WeeklyHours
 import com.symptree.core.symptomizer.ClinicAction
 import com.symptree.core.symptomizer.ConclusionNode
@@ -36,7 +38,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -164,15 +165,6 @@ private data class SessionSummaryResponse(
 private data class SessionListResponse(
     val sessions: List<SessionSummaryResponse>,
     @SerialName("next_cursor") val nextCursor: Long? = null,
-)
-
-/** One decrypted Q→A step in the DETAIL walk (AC-MG7TSR.6). */
-@Serializable
-private data class SessionTurnResponse(
-    @SerialName("node_id") val nodeId: String? = null,
-    @SerialName("user_text") val userText: String? = null,
-    @SerialName("picked_option") val pickedOption: String? = null,
-    val ts: String? = null,
 )
 
 /** One recommended test in a conclusion: code [name] + optional localized [prep] note. */
@@ -717,7 +709,7 @@ private suspend fun RoutingContext.handleSessionDetail(deps: AdminDeps, claims: 
             platformUserId = session.platformUserId,
             language = session.language,
             status = session.status,
-            history = decryptTurns(deps, session.history),
+            history = decryptTurns(deps.piiCipher, session.history),
             conclusion = resolveConclusion(deps, session),
             consent = session.patientId
                 ?.let { deps.consents.latest(claims.clinicId, it) }
@@ -899,24 +891,6 @@ private suspend fun RoutingContext.loadDecryptableSession(
 }
 
 /**
- * Decrypts each history turn's `user_text_encrypted` server-side into a plaintext
- * `user_text` field. Shared by the DETAIL (AC-MG7TSR.6) and EXPORT (AC-MG7TSR.8)
- * routes — the owning clinic is the only caller able to reach this code.
- */
-private fun decryptTurns(deps: AdminDeps, history: List<kotlinx.serialization.json.JsonElement>): List<SessionTurnResponse> =
-    history.map { element ->
-        val obj = element as? JsonObject ?: JsonObject(emptyMap())
-        val encrypted = obj["user_text_encrypted"]?.jsonPrimitive?.contentOrNull
-        val userText = encrypted?.let { deps.piiCipher.decrypt(it) }
-        SessionTurnResponse(
-            nodeId = obj["node_id"]?.jsonPrimitive?.contentOrNull,
-            userText = userText,
-            pickedOption = obj["picked_option"]?.jsonPrimitive?.contentOrNull,
-            ts = obj["ts"]?.jsonPrimitive?.contentOrNull,
-        )
-    }
-
-/**
  * AC-MG7TSR.8 — data-subject right-to-export (requirements NFR-2). Returns the
  * full DECRYPTED session history as JSON for the owning clinic. The tenancy guard
  * already proved the row belongs to the token's clinic; we re-read it scoped to
@@ -932,7 +906,7 @@ private suspend fun RoutingContext.handleSessionExport(deps: AdminDeps, claims: 
             platformUserId = session.platformUserId,
             language = session.language,
             status = session.status,
-            history = decryptTurns(deps, session.history),
+            history = decryptTurns(deps.piiCipher, session.history),
         ),
     )
 }

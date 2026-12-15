@@ -4,6 +4,7 @@ import com.symptree.core.symptomizer.Session
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import org.postgresql.util.PGobject
+import java.sql.Connection
 import java.sql.ResultSet
 
 /**
@@ -129,6 +130,33 @@ class SessionRepo(private val database: PostgresDatabase) {
                 ps.setLong(2, clinicId)
                 ps.executeQuery().use { rs ->
                     return if (rs.next()) rs.toSession() else null
+                }
+            }
+        }
+    }
+
+    /**
+     * Issue #22 — every session at [clinicId] whose patient holds the account
+     * [accountId] as an identity, on any channel, oldest first: what the signed-in
+     * patient exports and deletes. The same person's sessions at another clinic,
+     * and anonymized sessions (no patient), are not among them.
+     */
+    fun listForPatientAccount(clinicId: Long, accountId: Long): List<Session> {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "SELECT s.id, s.clinic_id, s.platform, s.platform_user_id, s.language, " +
+                    "s.current_algorithm_id, s.current_node_id, s.history, s.status, s.patient_id " +
+                    "FROM sessions s " +
+                    "JOIN patient_identities pi ON pi.patient_id = s.patient_id " +
+                    "AND pi.kind = 'PATIENT_ACCOUNT' AND pi.value = ? " +
+                    "WHERE s.clinic_id = ? ORDER BY s.created_at ASC, s.id ASC",
+            ).use { ps ->
+                ps.setString(1, accountId.toString())
+                ps.setLong(2, clinicId)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<Session>()
+                    while (rs.next()) out += rs.toSession()
+                    return out
                 }
             }
         }
@@ -347,6 +375,38 @@ class SessionRepo(private val database: PostgresDatabase) {
      * absent — the route already enforced tenancy via the WHERE clinic_id guard).
      */
     fun anonymize(clinicId: Long, sessionId: Long): Int = database.inTransaction { conn ->
+        conn.anonymizeSession(clinicId, sessionId)
+    }
+
+    /**
+     * Issue #22 — the signed-in patient's erasure at [clinicId]: every session
+     * [listForPatientAccount] returns is anonymized exactly as [anonymize] does one,
+     * all in one transaction, so the patient's data there is erased whole or not at
+     * all. The sessions are locked first, so none is left half-erased by a
+     * concurrent write. Their bookings stay as they are, now detached from the
+     * patient. Returns how many sessions were anonymized.
+     */
+    fun anonymizeForPatientAccount(clinicId: Long, accountId: Long): Int = database.inTransaction { conn ->
+        val ids = conn.prepareStatement(
+            "SELECT s.id FROM sessions s " +
+                "JOIN patient_identities pi ON pi.patient_id = s.patient_id " +
+                "AND pi.kind = 'PATIENT_ACCOUNT' AND pi.value = ? " +
+                "WHERE s.clinic_id = ? ORDER BY s.id FOR UPDATE OF s",
+        ).use { ps ->
+            ps.setString(1, accountId.toString())
+            ps.setLong(2, clinicId)
+            ps.executeQuery().use { rs ->
+                val out = mutableListOf<Long>()
+                while (rs.next()) out += rs.getLong(1)
+                out
+            }
+        }
+        ids.sumOf { conn.anonymizeSession(clinicId, it) }
+    }
+
+    /** [anonymize]'s body, on [this] connection inside the caller's transaction. */
+    private fun Connection.anonymizeSession(clinicId: Long, sessionId: Long): Int {
+        val conn = this
         val before = conn.prepareStatement(
             "SELECT platform, platform_user_id, patient_id FROM sessions " +
                 "WHERE id = ? AND clinic_id = ? FOR UPDATE",
@@ -354,7 +414,7 @@ class SessionRepo(private val database: PostgresDatabase) {
             ps.setLong(1, sessionId)
             ps.setLong(2, clinicId)
             ps.executeQuery().use { rs ->
-                if (!rs.next()) return@inTransaction 0
+                if (!rs.next()) return 0
                 ErasedIdentity(
                     kind = rs.getString("platform").uppercase(),
                     value = rs.getString("platform_user_id"),
@@ -383,7 +443,7 @@ class SessionRepo(private val database: PostgresDatabase) {
         }
         before.patientId?.let { conn.forgetConsentWithNoSessionLeft(clinicId, it) }
         conn.forgetErasedIdentity(before)
-        changed
+        return changed
     }
 
     fun updateStateAndAppendTurn(
