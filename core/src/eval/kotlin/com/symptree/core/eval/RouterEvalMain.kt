@@ -10,15 +10,15 @@ import kotlin.system.exitProcess
 /**
  * Entry point of `./gradlew :core:routerEval`. The arguments are the directory
  * the results file is written under, the history file a record is appended to,
- * and the README the latest record is shown in.
+ * and the page the latest record is shown in (`docs/router-eval.md`).
  */
 fun main(args: Array<String>) {
-    val (resultsDir, historyFile, readme) = args.map(Path::of)
+    val (resultsDir, historyFile, page) = args.map(Path::of)
     val eval = RouterEval(
         env = System.getenv(),
         resultsDir = resultsDir,
         historyFile = historyFile,
-        readme = readme,
+        page = page,
         clientFactory = { apiKey, model, onUsage ->
             OpenAiLlmRouterClient(apiKey = apiKey, model = model, onUsage = onUsage)
         },
@@ -37,8 +37,8 @@ fun main(args: Array<String>) {
     println()
     println("Router eval results: ${run.file}")
     println("Record appended to: $historyFile")
-    if (run.readmeError != null) {
-        System.err.println(run.readmeError)
+    if (run.pageError != null) {
+        System.err.println(run.pageError)
         exitProcess(1)
     }
     // The OpenAI SDK's OkHttp threads are non-daemon and would hold the JVM open.

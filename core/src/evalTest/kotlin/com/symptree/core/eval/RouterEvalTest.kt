@@ -108,16 +108,16 @@ class RouterEvalTest {
 
     private val trees = listOf(tree("tree_a", "А по-русски", "A in English", "a"), tree("tree_b", "Б по-русски", "B in English", "b"))
 
-    /** Holds the history file and the README, apart from [resultsDir]. */
+    /** Holds the history file and the page the latest record is shown in, apart from [resultsDir]. */
     @TempDir
     lateinit var workDir: Path
 
     private val historyFile: Path get() = workDir.resolve("history.jsonl")
 
-    private val readme: Path
-        get() = workDir.resolve("README.md").also {
+    private val page: Path
+        get() = workDir.resolve("router-eval.md").also {
             if (Files.notExists(it)) {
-                Files.writeString(it, "# Project\n\n${EvalReport.README_START}\nno run yet\n${EvalReport.README_END}\n\n## After\n")
+                Files.writeString(it, "# Project\n\n${EvalReport.BLOCK_START}\nno run yet\n${EvalReport.BLOCK_END}\n\n## After\n")
             }
         }
 
@@ -135,7 +135,7 @@ class RouterEvalTest {
             env = env,
             resultsDir = resultsDir,
             historyFile = historyFile,
-            readme = readme,
+            page = page,
             clientFactory = { apiKey, model, onUsage ->
                 clientsBuilt += apiKey to model
                 reportUsage = onUsage
@@ -188,7 +188,7 @@ class RouterEvalTest {
                 env = mapOf("OPENAI_API_KEY" to "sk-rejected-test"),
                 resultsDir = resultsDir,
                 historyFile = historyFile,
-                readme = readme,
+                page = page,
                 clientFactory = { apiKey, model, _ ->
                     OpenAiLlmRouterClient(apiKey = apiKey, baseUrl = server.url("/v1").toString(), model = model)
                 },
@@ -311,7 +311,7 @@ class RouterEvalTest {
     }
 
     @Test
-    fun `each run appends a record to the history and the README shows the latest one`() {
+    fun `each run appends a record to the history and the page shows the latest one`() {
         val env = mapOf("OPENAI_API_KEY" to "sk-real", "OPENAI_MODEL" to "model-under-test")
         runBlocking { eval(env, now = "2026-12-08T10:15:30Z").run(allCases, trees) }
         runBlocking {
@@ -330,25 +330,25 @@ class RouterEvalTest {
             records.map { it.scores.languages.getValue("ru").calls.getValue("intent").accuracy },
         )
 
-        val shown = Files.readString(readme)
-        assertTrue("2026-12-09T11:00:00Z" in shown, "the README does not show the latest record:\n$shown")
-        assertFalse("2026-12-08T10:15:30Z" in shown, "the README still shows the record before the latest")
-        assertFalse("no run yet" in shown, "the README block was added to rather than replaced")
-        assertTrue(shown.startsWith("# Project\n\n${EvalReport.README_START}\n"), "the text before the block changed")
-        assertTrue(shown.endsWith("\n${EvalReport.README_END}\n\n## After\n"), "the text after the block changed")
+        val shown = Files.readString(page)
+        assertTrue("2026-12-09T11:00:00Z" in shown, "the page does not show the latest record:\n$shown")
+        assertFalse("2026-12-08T10:15:30Z" in shown, "the page still shows the record before the latest")
+        assertFalse("no run yet" in shown, "the page's block was added to rather than replaced")
+        assertTrue(shown.startsWith("# Project\n\n${EvalReport.BLOCK_START}\n"), "the text before the block changed")
+        assertTrue(shown.endsWith("\n${EvalReport.BLOCK_END}\n\n## After\n"), "the text after the block changed")
     }
 
     @Test
-    fun `a README with no block for the record costs the run neither its record nor its report`() {
-        Files.writeString(readme, "# Project\n\nNo markers here.\n")
+    fun `a page with no block for the record costs the run neither its record nor its report`() {
+        Files.writeString(page, "# Project\n\nNo markers here.\n")
         val client = ScriptedClient(intent = { IntentClassification(Intent.SYMPTOM, 0.9, null) })
         val run = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real"), client).run(allCases, trees) }
 
-        assertTrue("README.md" in assertNotNull(run.readmeError), "the run does not say the README was not updated")
-        assertEquals(listOf("intent-case"), run.failing.map { it.name }, "the failing cases were lost with the README")
+        assertTrue("router-eval.md" in assertNotNull(run.pageError), "the run does not say the page was not updated")
+        assertEquals(listOf("intent-case"), run.failing.map { it.name }, "the failing cases were lost with the page")
         assertEquals(3, run.record.cases)
         assertEquals(1, EvalHistory.read(historyFile).size, "the run that was paid for left no record")
-        assertEquals("# Project\n\nNo markers here.\n", Files.readString(readme))
+        assertEquals("# Project\n\nNo markers here.\n", Files.readString(page))
     }
 
     @Test

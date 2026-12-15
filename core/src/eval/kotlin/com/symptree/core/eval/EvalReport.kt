@@ -24,7 +24,7 @@ data class EvalRecord(
     val scores: EvalScores,
 )
 
-/** Thrown when a run was recorded but the README could not be brought up to it. */
+/** Thrown when a run was recorded but the page showing the latest record could not be brought up to it. */
 class EvalReportException(message: String) : RuntimeException(message)
 
 /** The per-run history: one [EvalRecord] per line, oldest first. */
@@ -45,10 +45,10 @@ object EvalHistory {
         Files.readAllLines(file).filter { it.isNotBlank() }.map { json.decodeFromString<EvalRecord>(it) }
 }
 
-/** Renders a record as the table the command prints and the README shows. */
+/** Renders a record as the table the command prints and `docs/router-eval.md` shows. */
 object EvalReport {
-    const val README_START = "<!-- router-eval:latest -->"
-    const val README_END = "<!-- /router-eval:latest -->"
+    const val BLOCK_START = "<!-- router-eval:latest -->"
+    const val BLOCK_END = "<!-- /router-eval:latest -->"
 
     /** NFR-1's budget for a whole reply, which one call or turn is read against. */
     private const val NFR1_P50_MS = 3_000L
@@ -63,23 +63,23 @@ object EvalReport {
     )
 
     /**
-     * Replaces what stands between [README_START] and [README_END] in [readme]
+     * Replaces what stands between [BLOCK_START] and [BLOCK_END] in [page]
      * with [record]'s table.
      *
-     * @throws EvalReportException when [readme] does not carry the two markers in order.
+     * @throws EvalReportException when [page] does not carry the two markers in order.
      */
-    fun showInReadme(readme: Path, record: EvalRecord) {
-        val text = Files.readString(readme)
-        val start = text.indexOf(README_START)
-        val end = text.indexOf(README_END)
+    fun showIn(page: Path, record: EvalRecord) {
+        val text = Files.readString(page)
+        val start = text.indexOf(BLOCK_START)
+        val end = text.indexOf(BLOCK_END)
         if (start < 0 || end < start) {
             throw EvalReportException(
-                "$readme carries no $README_START … $README_END block, so the latest record is not shown in it.",
+                "$page carries no $BLOCK_START … $BLOCK_END block, so the latest record is not shown in it.",
             )
         }
         Files.writeString(
-            readme,
-            text.substring(0, start + README_START.length) + "\n" + table(record) + "\n" + text.substring(end),
+            page,
+            text.substring(0, start + BLOCK_START.length) + "\n" + table(record) + "\n" + text.substring(end),
         )
     }
 

@@ -33,6 +33,10 @@ daemon and a genuine failure:
 
 If you add behaviour, add a test for it in the same pull request.
 
+The gate never calls a real LLM. Scoring the router against the real model is
+a separate, paid run outside the gate — see
+[docs/router-eval.md](docs/router-eval.md).
+
 ## Architectural constraints
 
 These are deliberate and predate any given PR. Changing one needs a discussion

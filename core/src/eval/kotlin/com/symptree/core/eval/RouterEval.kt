@@ -39,14 +39,14 @@ data class EvalResults(
  * @property file    the results file written.
  * @property record  the line appended to the history.
  * @property failing every case that did not get its expected result.
- * @property readmeError why the README does not show [record], or null where it does.
+ * @property pageError why the page does not show [record], or null where it does.
  */
-class EvalRun(val file: Path, val record: EvalRecord, val failing: List<FailingCase>, val readmeError: String?)
+class EvalRun(val file: Path, val record: EvalRecord, val failing: List<FailingCase>, val pageError: String?)
 
 /**
  * One eval run: every case against the model the environment configures, a
  * results file under [resultsDir], a record appended to [historyFile] and the
- * latest record shown in [readme].
+ * latest record shown in [page].
  *
  * @param env           the process environment; `OPENAI_API_KEY` and
  *                      `OPENAI_MODEL` are read as `CoreConfig` reads them.
@@ -61,7 +61,7 @@ class RouterEval(
     private val env: Map<String, String>,
     private val resultsDir: Path,
     private val historyFile: Path,
-    private val readme: Path,
+    private val page: Path,
     private val clientFactory: (apiKey: String, model: String, onUsage: (TokenUsage) -> Unit) -> LlmRouterClient,
     private val commit: () -> String,
     private val isKeyRejection: (Exception) -> Boolean,
@@ -117,14 +117,14 @@ class RouterEval(
             scores = Scorer.score(outcomes, prices(model)),
         )
         EvalHistory.append(historyFile, record)
-        // A README with no block does not cost the run its report: the scores are still returned.
-        val readmeError = try {
-            EvalReport.showInReadme(readme, record)
+        // A page with no block does not cost the run its report: the scores are still returned.
+        val pageError = try {
+            EvalReport.showIn(page, record)
             null
         } catch (e: EvalReportException) {
             e.message
         }
-        return EvalRun(file, record, Scorer.failing(outcomes), readmeError)
+        return EvalRun(file, record, Scorer.failing(outcomes), pageError)
     }
 
     companion object {
