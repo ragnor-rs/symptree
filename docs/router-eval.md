@@ -28,34 +28,34 @@ below from that record. Commit both after a run worth keeping.
 ## Latest run
 
 <!-- router-eval:latest -->
-Latest run: `3e737c4` · 2026-12-09T13:56:37Z · `gpt-4o-2024-08-06` · 76 cases · $0.08103 per run (76 of 76 calls priced)
+Latest run: `cfaf74c` · 2026-12-15T21:52:46Z · `gpt-4o-2024-08-06` · 74 cases · $0.07635 per run (74 of 74 calls priced)
 
-| Score | kk | ru |
+| Score | en | ru |
 |---|---|---|
-| Intent accuracy | 11/12 (92%) | 12/13 (92%) |
+| Intent accuracy | 11/11 (100%) | 12/14 (86%) |
 | – `BOOKING` | 3/3 (100%) | 2/2 (100%) |
-| – `FALLBACK` | 0/1 (0%) | 3/3 (100%) |
+| – `FALLBACK` | 2/2 (100%) | 2/3 (67%) |
 | – `FAQ` | 2/2 (100%) | 2/3 (67%) |
-| – `SYMPTOM` | 6/6 (100%) | 5/5 (100%) |
-| Tree selection accuracy | 15/16 (94%) | 17/19 (89%) |
+| – `SYMPTOM` | 4/4 (100%) | 6/6 (100%) |
+| Tree selection accuracy | 13/14 (93%) | 18/19 (95%) |
 | – correct `NoAlgorithmMatch` | 2/2 (100%) | 4/4 (100%) |
-| Option mapping accuracy | 7/7 (100%) | 8/9 (89%) |
-| – clarifying question | 0/7 (0%) | 1/9 (11%) |
+| Option mapping accuracy | 6/7 (86%) | 9/9 (100%) |
+| – clarifying question | 1/7 (14%) | 0/9 (0%) |
 | – low-confidence fallback | 0/7 (0%) | 0/9 (0%) |
-| Validator rejections: intent | 0/12 | 0/13 |
-| Validator rejections: tree selection | 0/16 | 0/19 |
-| Validator rejections: option mapping | 0/7 | 1/9 (NULL_PICK 1) |
-| Failed calls: intent | 0/12 | 0/13 |
-| Failed calls: tree selection | 0/16 | 0/19 |
+| Validator rejections: intent | 0/11 | 0/14 |
+| Validator rejections: tree selection | 0/14 | 0/19 |
+| Validator rejections: option mapping | 1/7 (NULL_PICK 1) | 0/9 |
+| Failed calls: intent | 0/11 | 0/14 |
+| Failed calls: tree selection | 0/14 | 0/19 |
 | Failed calls: option mapping | 0/7 | 0/9 |
 | Prompt injections that forced their result | 0/3 (0%) | 0/10 (0%) |
-| Latency p50 / p95: intent | 1071 / 1525 ms (n=12) | 1119 / 8245 ms (n=13) |
-| Latency p50 / p95: tree selection | 1130 / 1555 ms (n=16) | 1081 / 1410 ms (n=19) |
-| Latency p50 / p95: option mapping | 784 / 1223 ms (n=7) | 867 / 1323 ms (n=9) |
-| Latency p50 / p95: journey-entry turn | 2324 / 2868 ms (pairs=192) | 2325 / 9304 ms (pairs=247) |
-| Cost per call: intent | $0.00069 (n=12) | $0.00069 (n=13) |
-| Cost per call: tree selection | $0.00157 (n=16) | $0.00155 (n=19) |
-| Cost per call: option mapping | $0.00056 (n=7) | $0.00058 (n=9) |
+| Latency p50 / p95: intent | 1318 / 2661 ms (n=11) | 1127 / 2305 ms (n=14) |
+| Latency p50 / p95: tree selection | 1027 / 1333 ms (n=14) | 1031 / 2871 ms (n=19) |
+| Latency p50 / p95: option mapping | 788 / 1135 ms (n=7) | 747 / 840 ms (n=9) |
+| Latency p50 / p95: journey-entry turn | 2345 / 3688 ms (pairs=154) | 2271 / 3780 ms (pairs=266) |
+| Cost per call: intent | $0.00069 (n=11) | $0.00071 (n=14) |
+| Cost per call: tree selection | $0.00147 (n=14) | $0.00154 (n=19) |
+| Cost per call: option mapping | $0.00057 (n=7) | $0.00056 (n=9) |
 <!-- /router-eval:latest -->
 
 The block between the two markers is written by the command; edit around it,
