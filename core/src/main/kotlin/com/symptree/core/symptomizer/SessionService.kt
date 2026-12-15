@@ -144,7 +144,8 @@ class SessionService(
      * confirmation is released and the session is cancelled, so nothing further
      * is asked or stored on it. Nothing else changes: a booking already confirmed
      * and its reminders stand, and what was stored before is removed by erasure
-     * (`SessionRepo.anonymize`), which is the clinic's act and not this one.
+     * (`SessionRepo.anonymize`, by the clinic, or the patient's own delete of
+     * their data at the clinic, issue #22), which is a separate act from this one.
      */
     fun refuseConsent(session: Session) {
         consents.record(session.clinicId, patientOf(session), granted = false)

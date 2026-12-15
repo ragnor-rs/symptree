@@ -6,6 +6,7 @@ import com.symptree.core.auth.PatientTokenService
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.ConsentRepo
 import com.symptree.core.db.DeviceTokenRepo
 import com.symptree.core.db.ExternalIdentity
 import com.symptree.core.db.IdentityProofRepo
@@ -92,6 +93,7 @@ class PatientAppRoutesTest {
                     deviceTokens,
                     BookingRepo(PostgresTestSupport.database()),
                     sessionRepo,
+                    ConsentRepo(PostgresTestSupport.database()),
                     cipher,
                     patientTokens::resolve,
                 )
@@ -584,6 +586,9 @@ class PatientAppRoutesTest {
             val viaTelegram = sessionSaying(clinic.id, "TELEGRAM", "tg-owner", "headache since monday")
             val viaApp = sessionSaying(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "still dizzy")
             val booking = insertBooking(clinic.id, viaApp)
+            val patientId = requireNotNull(requireNotNull(sessionRepo.findById(viaApp)).patientId)
+            ConsentRepo(PostgresTestSupport.database()).record(clinic.id, patientId, granted = true)
+            ConsentRepo(PostgresTestSupport.database()).record(otherClinic.id, patientId, granted = false)
 
             val response = export("app-clinic", owner.token)
 
@@ -598,6 +603,10 @@ class PatientAppRoutesTest {
             assertEquals(
                 listOf(booking),
                 json.getValue("bookings").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.long },
+            )
+            assertEquals(
+                listOf(true),
+                json.getValue("consents").jsonArray.map { it.jsonObject.getValue("granted").jsonPrimitive.content.toBoolean() },
             )
             assertFalse(response.bodyAsText().contains("patient_id"), "no patient id leaves core")
         }
@@ -629,6 +638,11 @@ class PatientAppRoutesTest {
         val viaApp = sessionSaying(clinic.id, "PATIENT_ACCOUNT", owner.accountId.toString(), "dizzy")
         val strangers = sessionSaying(clinic.id, "TELEGRAM", "tg-stranger", "not theirs")
         val elsewhere = sessionSaying(otherClinic.id, "TELEGRAM", "tg-owner", "other clinic")
+        val patientId = requireNotNull(requireNotNull(sessionRepo.findById(viaApp)).patientId)
+        val consents = ConsentRepo(PostgresTestSupport.database())
+        consents.record(clinic.id, patientId, granted = true)
+        consents.record(otherClinic.id, patientId, granted = true)
+        val booking = insertBooking(clinic.id, viaApp)
 
         assertEquals(HttpStatusCode.NoContent, eraseData("app-clinic", owner.token).status)
 
@@ -641,9 +655,38 @@ class PatientAppRoutesTest {
         assertEquals("tg-stranger", platformUserIdOf(strangers))
         assertEquals("tg-owner", platformUserIdOf(elsewhere))
         assertTrue(requireNotNull(sessionRepo.findById(elsewhere)).history.toString().contains("user_text_encrypted"))
+        // As the admin delete: the clinic's consent record goes with the last session there, the
+        // other clinic's stays; the Telegram id stays in the global identities because the other
+        // clinic's session still carries it; the booking stands, detached from the patient.
+        assertEquals(null, consents.latest(clinic.id, patientId))
+        assertNotNull(consents.latest(otherClinic.id, patientId))
+        assertEquals(1, identityRows("TELEGRAM", "tg-owner"))
+        assertEquals("confirmed", statusOf(booking))
         val after = Json.parseToJsonElement(export("app-clinic", owner.token).bodyAsText()).jsonObject
         assertEquals(0, after.getValue("sessions").jsonArray.size)
+        assertEquals(0, after.getValue("bookings").jsonArray.size)
+        assertEquals(0, after.getValue("consents").jsonArray.size)
     }
+
+    @Test
+    fun `a messenger id no session carries any more leaves the global identities on delete`() = testApplication {
+        installApp()
+        val owner = issueForTelegramUser(clinic.id, "tg-only-here")
+        sessionSaying(clinic.id, "TELEGRAM", "tg-only-here", "headache")
+
+        assertEquals(HttpStatusCode.NoContent, eraseData("app-clinic", owner.token).status)
+
+        assertEquals(0, identityRows("TELEGRAM", "tg-only-here"))
+    }
+
+    private fun identityRows(kind: String, value: String): Int =
+        PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT count(*) FROM patient_identities WHERE kind = ? AND value = ?").use { ps ->
+                ps.setString(1, kind)
+                ps.setString(2, value)
+                ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
+            }
+        }
 
     @Test
     fun `export and delete are refused without a live token of this clinic`() = testApplication {

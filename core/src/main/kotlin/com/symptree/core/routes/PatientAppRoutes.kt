@@ -4,6 +4,7 @@ import com.symptree.core.db.BookingListRow
 import com.symptree.core.crypto.PiiCipher
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
+import com.symptree.core.db.ConsentRepo
 import com.symptree.core.db.DeviceTokenRepo
 import com.symptree.core.db.PatientIdentity
 import com.symptree.core.db.SessionRepo
@@ -65,11 +66,19 @@ private data class PatientSessionExport(
     val history: List<SessionTurnResponse>,
 )
 
-/** Issue #22 — everything the patient did at the clinic: their sessions and their bookings. */
+/** Issue #22 — one consent decision the patient made at the clinic. */
+@Serializable
+private data class PatientConsentExport(
+    val granted: Boolean,
+    @Serializable(with = InstantEpochSerializer::class) @SerialName("decided_at") val decidedAt: Instant,
+)
+
+/** Issue #22 — everything the patient did at the clinic: their sessions, bookings and consent decisions. */
 @Serializable
 private data class PatientDataExportResponse(
     val sessions: List<PatientSessionExport>,
     val bookings: List<PatientBookingResponse>,
+    val consents: List<PatientConsentExport>,
 )
 
 private const val PATIENT_BEARER_PREFIX = "Bearer "
@@ -111,20 +120,23 @@ private val APP_ID_CHARS = Regex("[A-Za-z0-9._-]+")
  *    slot is freed and its reminders reach nobody (issue #14). A booking of another
  *    patient or clinic → 404 `booking_not_found`; one that is not confirmed → 409
  *    `not_cancellable`.
- *  - `GET /api/v1/clinics/{slug}/patient/data` → 200 `{sessions: [...], bookings: [...]}`:
+ *  - `GET /api/v1/clinics/{slug}/patient/data` → 200 `{sessions, bookings, consents}`:
  *    the patient's export of their data at this clinic (NFR-2, issue #22) — every
- *    session of theirs here on any channel, its free text decrypted, and every
- *    booking of theirs here. Nothing of another patient or another clinic.
+ *    session of theirs here on any channel, its free text decrypted, every booking
+ *    of theirs here, and every consent decision they made here. Nothing of another
+ *    patient or another clinic.
  *  - `POST /api/v1/clinics/{slug}/patient/data/delete` → 204: erases the patient's
- *    data at this clinic by anonymizing each of those sessions through the admin
- *    delete's own statement (`SessionRepo.anonymize`), so the two cannot differ.
- *    The patient's sessions at other clinics are untouched.
+ *    data at this clinic in one transaction, anonymizing each of those sessions
+ *    with the admin delete's own body (`SessionRepo.anonymizeForPatientAccount`),
+ *    so the two cannot differ. Bookings stay in force, detached from the patient,
+ *    as after the admin delete. The patient's sessions at other clinics are untouched.
  */
 fun Route.patientAppRoutes(
     clinicRepo: ClinicRepo,
     deviceTokens: DeviceTokenRepo,
     bookings: BookingRepo,
     sessions: SessionRepo,
+    consents: ConsentRepo,
     piiCipher: PiiCipher,
     resolvePatient: (String) -> PatientIdentity?,
 ) {
@@ -147,14 +159,15 @@ fun Route.patientAppRoutes(
                 },
                 bookings = bookings.listForPatientAccount(patient.clinicId, patient.accountId)
                     .map { it.toResponse(zone) },
+                consents = consents.listForPatientAccount(patient.clinicId, patient.accountId)
+                    .map { PatientConsentExport(granted = it.granted, decidedAt = it.decidedAt) },
             ),
         )
     }
 
     post("/api/v1/clinics/{slug}/patient/data/delete") {
         val (_, patient) = call.signedInPatient(clinicRepo, resolvePatient) ?: return@post
-        sessions.listForPatientAccount(patient.clinicId, patient.accountId)
-            .forEach { sessions.anonymize(patient.clinicId, it.id) }
+        sessions.anonymizeForPatientAccount(patient.clinicId, patient.accountId)
         call.respond(HttpStatusCode.NoContent)
     }
 
