@@ -201,7 +201,7 @@ fun main() {
             )
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
             patientSignInRoutes(clinicRepo, patientSignIn)
-            patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, patientTokens::resolve)
+            patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, sessionRepo, consentRepo, piiCipher, patientTokens::resolve)
             adminRoutes(adminDeps)
         }
     }.start(wait = true)

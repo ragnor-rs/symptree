@@ -80,6 +80,30 @@ class ConsentRepo(private val database: PostgresDatabase) : ConsentLedger {
         }
     }
 
+    /**
+     * Issue #22 — every decision made at [clinicId] by the patient holding the
+     * account [accountId] as an identity, oldest first: what the signed-in patient
+     * exports.
+     */
+    fun listForPatientAccount(clinicId: Long, accountId: Long): List<ConsentDecision> {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "SELECT c.granted, c.decided_at FROM patient_consents c " +
+                    "JOIN patient_identities i ON i.patient_id = c.patient_id " +
+                    "AND i.kind = 'PATIENT_ACCOUNT' AND i.value = ? " +
+                    "WHERE c.clinic_id = ? ORDER BY c.id ASC",
+            ).use { ps ->
+                ps.setString(1, accountId.toString())
+                ps.setLong(2, clinicId)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<ConsentDecision>()
+                    while (rs.next()) out += rs.toDecision()
+                    return out
+                }
+            }
+        }
+    }
+
     private fun ResultSet.toDecision() = ConsentDecision(
         granted = getBoolean("granted"),
         decidedAt = getTimestamp("decided_at").toInstant(),
