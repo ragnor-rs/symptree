@@ -339,6 +339,21 @@ class RouterEvalTest {
     }
 
     @Test
+    fun `the shipped page carries the block a run rewrites`() {
+        // The test runs from core/, the command from the repository root.
+        val shipped = File("..").toPath().resolve(EvalReport.PAGE)
+        val text = Files.readString(shipped)
+        Files.writeString(page, text)
+        val run = runBlocking { eval(mapOf("OPENAI_API_KEY" to "sk-real"), now = "2026-12-09T11:00:00Z").run(allCases, trees) }
+
+        assertNull(run.pageError, "${EvalReport.PAGE} lost the block the run rewrites")
+        val shown = Files.readString(page)
+        assertTrue("2026-12-09T11:00:00Z" in shown, "the shipped page does not show the record:\n$shown")
+        assertEquals(text.substringBefore(EvalReport.BLOCK_START), shown.substringBefore(EvalReport.BLOCK_START))
+        assertEquals(text.substringAfter(EvalReport.BLOCK_END), shown.substringAfter(EvalReport.BLOCK_END))
+    }
+
+    @Test
     fun `a page with no block for the record costs the run neither its record nor its report`() {
         Files.writeString(page, "# Project\n\nNo markers here.\n")
         val client = ScriptedClient(intent = { IntentClassification(Intent.SYMPTOM, 0.9, null) })

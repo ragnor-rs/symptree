@@ -95,8 +95,8 @@ tasks.register<JavaExec>("routerEval") {
     args(
         rootProject.layout.projectDirectory.dir("eval-results").asFile.absolutePath,
         layout.projectDirectory.file("router-eval-history.jsonl").asFile.absolutePath,
-        rootProject.layout.projectDirectory.file("docs/router-eval.md").asFile.absolutePath,
     )
+    // The page the latest record goes into is EvalReport.PAGE, resolved against workingDir.
 }
 
 // The eval harness's own tests: no real model, and not part of `test` or `check`.
@@ -105,6 +105,9 @@ tasks.register<Test>("routerEvalTest") {
     description = "Tests the router eval harness itself against a stand-in client (outside the gate)."
     testClassesDirs = evalTest.output.classesDirs
     classpath = evalTest.runtimeClasspath
+    // RouterEvalTest reads the shipped page, so an edit to it re-runs the tests.
+    inputs.file(rootProject.layout.projectDirectory.file("docs/router-eval.md"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks {

@@ -34,8 +34,10 @@ sequenceDiagram
     participant L as LLM
     P->>B: "my head hurts since morning"
     B->>C: ingress message
-    C->>L: classify intent, pick a tree
-    L-->>C: SYMPTOM, headache tree
+    C->>L: classify intent
+    L-->>C: SYMPTOM
+    C->>L: pick a tree
+    L-->>C: headache tree
     C->>C: validate against legal next states
     C-->>B: next question + options
     B-->>P: question with buttons
@@ -88,9 +90,13 @@ Requires **JDK 21**, **Docker** and **Node 20+**.
 ```bash
 cp .env.example .env && set -a; source .env; set +a   # dev placeholders
 docker compose up -d postgres
-./gradlew :core:shadowJar && java -jar core/build/libs/core.jar   # run from repo root
+./gradlew :core:shadowJar && java -jar core/build/libs/core.jar   # run from repo root; stays in the foreground
+```
 
-# Create a clinic (prints a one-time admin password) and enable the demo tree
+In a second terminal, create a clinic (prints a one-time admin password), enable the demo tree and start the admin panel:
+
+```bash
+set -a; source .env; set +a
 curl -X POST http://localhost:8080/api/v1/clinics \
   -H "X-API-Key: $PLATFORM_ADMIN_API_KEY" -H 'Content-Type: application/json' \
   -d '{"slug":"demo-clinic","name":"Demo Clinic","default_language":"ru",
@@ -105,10 +111,10 @@ Free text needs a real `OPENAI_API_KEY` in `.env`; with the placeholder the bot
 runs button-only ([details](docs/clinical-content.md#without-a-working-llm-key)).
 
 **The bot.** Put a [BotFather](https://t.me/botfather) token in `.env` as
-`TELEGRAM_BOT_TOKEN`, then:
+`TELEGRAM_BOT_TOKEN`, then in another terminal:
 
 ```bash
-export BACKEND_URL=http://localhost:8080
+set -a; source .env; set +a   # picks up the token
 ./gradlew :messaging:shadowJar && java -jar messaging/build/libs/messaging.jar
 ```
 

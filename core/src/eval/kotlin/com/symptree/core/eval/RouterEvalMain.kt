@@ -9,11 +9,12 @@ import kotlin.system.exitProcess
 
 /**
  * Entry point of `./gradlew :core:routerEval`. The arguments are the directory
- * the results file is written under, the history file a record is appended to,
- * and the page the latest record is shown in (`docs/router-eval.md`).
+ * the results file is written under and the history file a record is appended to;
+ * the latest record is shown in [EvalReport.PAGE], read from the working directory.
  */
 fun main(args: Array<String>) {
-    val (resultsDir, historyFile, page) = args.map(Path::of)
+    val (resultsDir, historyFile) = args.map(Path::of)
+    val page = Path.of(EvalReport.PAGE)
     val eval = RouterEval(
         env = System.getenv(),
         resultsDir = resultsDir,

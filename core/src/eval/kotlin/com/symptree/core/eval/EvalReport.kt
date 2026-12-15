@@ -47,6 +47,9 @@ object EvalHistory {
 
 /** Renders a record as the table the command prints and `docs/router-eval.md` shows. */
 object EvalReport {
+    /** The page the latest record is shown in, relative to the repository root the command runs from. */
+    const val PAGE = "docs/router-eval.md"
+
     const val BLOCK_START = "<!-- router-eval:latest -->"
     const val BLOCK_END = "<!-- /router-eval:latest -->"
 
