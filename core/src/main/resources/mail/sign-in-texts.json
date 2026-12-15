@@ -1,0 +1,29 @@
+{
+  "ru": {
+    "mailSubject": "Вход в приложение клиники «{clinic}»",
+    "mailBody": "Чтобы войти в приложение клиники «{clinic}», откройте ссылку и нажмите «Войти»:\n\n{link}\n\nСсылка действует 10 минут. Если вы не входили, просто проигнорируйте это письмо.",
+    "pageTitle": "Вход",
+    "pageConfirm": "Войти в приложение клиники «{clinic}»?",
+    "pageButton": "Войти",
+    "pageDone": "Готово. Вернитесь в приложение.",
+    "pageExpired": "Ссылка недействительна или устарела. Начните вход в приложении заново."
+  },
+  "kk": {
+    "mailSubject": "«{clinic}» клиникасының қосымшасына кіру",
+    "mailBody": "«{clinic}» клиникасының қосымшасына кіру үшін сілтемені ашып, «Кіру» түймесін басыңыз:\n\n{link}\n\nСілтеме 10 минут жарамды. Егер сіз кірмесеңіз, бұл хатты елемеңіз.",
+    "pageTitle": "Кіру",
+    "pageConfirm": "«{clinic}» клиникасының қосымшасына кіресіз бе?",
+    "pageButton": "Кіру",
+    "pageDone": "Дайын. Қосымшаға оралыңыз.",
+    "pageExpired": "Сілтеме жарамсыз немесе мерзімі өтті. Қосымшада кіруді қайта бастаңыз."
+  },
+  "en": {
+    "mailSubject": "Sign in to the {clinic} app",
+    "mailBody": "To sign in to the {clinic} app, open this link and press \"Sign in\":\n\n{link}\n\nThe link works for 10 minutes. If you did not try to sign in, ignore this email.",
+    "pageTitle": "Sign in",
+    "pageConfirm": "Sign in to the {clinic} app?",
+    "pageButton": "Sign in",
+    "pageDone": "Done. Go back to the app.",
+    "pageExpired": "This link is invalid or has expired. Start signing in again in the app."
+  }
+}

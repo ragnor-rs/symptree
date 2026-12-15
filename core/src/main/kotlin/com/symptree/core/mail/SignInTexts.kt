@@ -1,10 +1,16 @@
 package com.symptree.core.mail
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
 /**
- * The words of the sign-in email and of the page its link opens (issue #35).
- * These are `core`'s own: nothing of the app's catalogue, since the email and
- * the page are reached outside the app. `{clinic}` and `{link}` are filled in.
+ * The words of the sign-in email and of the page its link opens (issue #35),
+ * one set per language, read from `mail/sign-in-texts.json`. They are `core`'s
+ * own because `core` sends the email and serves the page itself, outside every
+ * frontend; they are held as a resource rather than as Kotlin literals, so no
+ * presentation string lives in `core`'s code. `{clinic}` and `{link}` are filled in.
  */
+@Serializable
 data class SignInTexts(
     val mailSubject: String,
     val mailBody: String,
@@ -15,42 +21,19 @@ data class SignInTexts(
     val pageExpired: String,
 ) {
     companion object {
-        private val RU = SignInTexts(
-            mailSubject = "Вход в приложение клиники «{clinic}»",
-            mailBody = "Чтобы войти в приложение клиники «{clinic}», откройте ссылку и нажмите «Войти»:\n\n{link}\n\n" +
-                "Ссылка действует 10 минут. Если вы не входили, просто проигнорируйте это письмо.",
-            pageTitle = "Вход",
-            pageConfirm = "Войти в приложение клиники «{clinic}»?",
-            pageButton = "Войти",
-            pageDone = "Готово. Вернитесь в приложение.",
-            pageExpired = "Ссылка недействительна или устарела. Начните вход в приложении заново.",
-        )
-        private val KK = SignInTexts(
-            mailSubject = "«{clinic}» клиникасының қосымшасына кіру",
-            mailBody = "«{clinic}» клиникасының қосымшасына кіру үшін сілтемені ашып, «Кіру» түймесін басыңыз:\n\n" +
-                "{link}\n\nСілтеме 10 минут жарамды. Егер сіз кірмесеңіз, бұл хатты елемеңіз.",
-            pageTitle = "Кіру",
-            pageConfirm = "«{clinic}» клиникасының қосымшасына кіресіз бе?",
-            pageButton = "Кіру",
-            pageDone = "Дайын. Қосымшаға оралыңыз.",
-            pageExpired = "Сілтеме жарамсыз немесе мерзімі өтті. Қосымшада кіруді қайта бастаңыз.",
-        )
-        private val EN = SignInTexts(
-            mailSubject = "Sign in to the {clinic} app",
-            mailBody = "To sign in to the {clinic} app, open this link and press \"Sign in\":\n\n{link}\n\n" +
-                "The link works for 10 minutes. If you did not try to sign in, ignore this email.",
-            pageTitle = "Sign in",
-            pageConfirm = "Sign in to the {clinic} app?",
-            pageButton = "Sign in",
-            pageDone = "Done. Go back to the app.",
-            pageExpired = "This link is invalid or has expired. Start signing in again in the app.",
-        )
+        private const val RESOURCE = "/mail/sign-in-texts.json"
+        private const val FALLBACK_LANGUAGE = "ru"
+
+        private val byLanguage: Map<String, SignInTexts> by lazy {
+            val text = checkNotNull(SignInTexts::class.java.getResource(RESOURCE)) { "missing resource $RESOURCE" }
+                .readText(Charsets.UTF_8)
+            Json.decodeFromString<Map<String, SignInTexts>>(text).also {
+                check(FALLBACK_LANGUAGE in it) { "$RESOURCE has no '$FALLBACK_LANGUAGE' texts" }
+            }
+        }
 
         /** The texts in [language], or in Russian where `core` has none in it. */
-        fun forLanguage(language: String): SignInTexts = when (language) {
-            "kk" -> KK
-            "en" -> EN
-            else -> RU
-        }
+        fun forLanguage(language: String): SignInTexts =
+            byLanguage[language] ?: byLanguage.getValue(FALLBACK_LANGUAGE)
     }
 }
