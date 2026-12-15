@@ -12,8 +12,14 @@ import com.symptree.core.db.ConsentRepo
 import com.symptree.core.db.ClinicUserRepo
 import com.symptree.core.db.DeviceTokenRepo
 import com.symptree.core.db.DoctorRepo
+import com.symptree.core.db.IdentityProofRepo
 import com.symptree.core.db.MigrationRunner
 import com.symptree.core.db.PatientAccountRepo
+import com.symptree.core.db.PatientSignInRepo
+import com.symptree.core.mail.SmtpSignInMailer
+import com.symptree.core.model.IdentityKind
+import com.symptree.core.patient.IdentityProofService
+import com.symptree.core.patient.PatientSignInService
 import com.symptree.core.db.PendingBookingRepo
 import com.symptree.core.db.PostgresDatabase
 import com.symptree.core.db.ReminderRepo
@@ -35,6 +41,9 @@ import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
 import com.symptree.core.routes.patientAppRoutes
+import com.symptree.core.routes.SignInLimits
+import com.symptree.core.routes.TrustedProxies
+import com.symptree.core.routes.patientSignInRoutes
 import com.symptree.core.routes.patientTokenRoutes
 import com.symptree.core.routes.publicClinicRoutes
 import com.symptree.core.scheduler.HttpBookingCancelNotifier
@@ -83,6 +92,25 @@ fun main() {
     val clinicUserRepo = ClinicUserRepo(database)
     val piiCipher = PiiCipher(config.piiKeyBytes())
     val patientTokens = PatientTokenService(PatientAccountRepo(database))
+    // Issue #35 — public patient sign-in: a magic link by email (when SMTP and
+    // the public base URL are configured) or the clinic's Telegram bot.
+    val identityProofs = IdentityProofService(IdentityProofRepo(database), piiCipher)
+    val mailScope = CoroutineScope(Dispatchers.IO)
+    val patientSignIn = PatientSignInService(
+        signIns = PatientSignInRepo(database),
+        tokens = patientTokens,
+        emailIdentity = { identityProofs.identity(IdentityKind.EMAIL, it) },
+        mailer = config.smtp?.let(::SmtpSignInMailer),
+        publicBaseUrl = config.publicBaseUrl,
+        sendInBackground = { send ->
+            mailScope.launch {
+                // The exception's message can carry the recipient's address, which
+                // is kept nowhere in clear, so only its type is logged.
+                runCatching(send).onFailure { logger.error("sign-in email not sent: {}", it.javaClass.name) }
+            }
+        },
+    )
+    logger.info("Patient sign-in by email {}", if (patientSignIn.emailAvailable) "enabled" else "disabled")
     val llmRouter = OpenAiLlmRouterClient(apiKey = config.openAiApiKey, model = config.openAiModel)
     val clock = Clock.systemUTC()
 
@@ -168,8 +196,15 @@ fun main() {
             healthRoutes()
             clinicRoutes(clinicRepo, clinicUserRepo, config.platformAdminApiKey)
             publicClinicRoutes(clinicRepo)
-            botIngressRoutes(clinicRepo, sessionService, config.botIngressSharedSecret, patientTokens::resolve)
+            botIngressRoutes(
+                clinicRepo,
+                sessionService,
+                config.botIngressSharedSecret,
+                patientTokens::resolve,
+                patientSignIn,
+            )
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
+            patientSignInRoutes(clinicRepo, patientSignIn, SignInLimits(trustedProxies = TrustedProxies(config.trustedProxies)))
             patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, sessionRepo, consentRepo, piiCipher, patientTokens::resolve)
             adminRoutes(adminDeps)
         }

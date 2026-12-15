@@ -2,14 +2,16 @@ package com.symptree.core.auth
 
 import com.symptree.core.db.PatientAccountRepo
 import com.symptree.core.db.PatientIdentity
+import com.symptree.core.db.ProvenIdentity
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-/** A token as it is handed out, once: the account it stands for and the secret itself. */
+/** A token as it is handed out, once: the account it stands for, the secret itself, and its row. */
 data class IssuedPatientToken(
     val accountId: Long,
     val token: String,
+    val tokenId: Long,
 )
 
 /**
@@ -37,10 +39,25 @@ class PatientTokenService(
             accounts.accountInClinic(clinicId, accountId) -> accountId
             else -> return null
         }
+        return mint(account)
+    }
+
+    /**
+     * Issue a token in [clinicId] for the person who showed they control
+     * [owner] (issue #35): on the account their patient already holds at this
+     * clinic, or on a new one.
+     */
+    fun issueFor(clinicId: Long, owner: ProvenIdentity): IssuedPatientToken =
+        mint(accounts.accountFor(clinicId, owner))
+
+    /** Revoke the token row [tokenId]. */
+    fun revokeById(tokenId: Long) = accounts.revokeById(tokenId)
+
+    private fun mint(accountId: Long): IssuedPatientToken {
         val bytes = ByteArray(TOKEN_BYTES).also { random.nextBytes(it) }
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        accounts.insertToken(account, hash(token))
-        return IssuedPatientToken(accountId = account, token = token)
+        val tokenId = accounts.insertToken(accountId, hash(token))
+        return IssuedPatientToken(accountId = accountId, token = token, tokenId = tokenId)
     }
 
     /** The identity a token stands for, or `null` when it is unknown or revoked. */

@@ -11,5 +11,6 @@
         "ru",
         "kk"
     ],
-    "timezone": "Asia/Almaty"
+    "timezone": "Asia/Almaty",
+    "telegram_bot": "demo_clinic_bot"
 }

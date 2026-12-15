@@ -175,9 +175,10 @@ fun Route.clinicRoutes(repo: ClinicRepo, clinicUserRepo: ClinicUserRepo, platfor
 
             val merged = deepMergeJsonObjects(clinic.config, sanitizedPatch)
 
-            // Issue #18: config.branding is served publicly, so a patch that
-            // leaves it malformed is refused before anything is persisted.
-            val brandingErrors = ClinicConfigValidator.validateBranding(merged)
+            // Issues #18, #35: config.branding and config.telegram_bot are served
+            // publicly, so a patch that leaves either malformed is refused before
+            // anything is persisted.
+            val brandingErrors = ClinicConfigValidator.validatePublicConfig(merged)
             if (brandingErrors.isNotEmpty()) {
                 call.respond(
                     HttpStatusCode.BadRequest,

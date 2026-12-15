@@ -4,6 +4,7 @@ import com.symptree.core.model.BRANDING_FIELDS
 import com.symptree.core.model.BRANDING_KEY
 import com.symptree.core.model.BRANDING_LOGO_URL
 import com.symptree.core.model.CreateClinicRequest
+import com.symptree.core.model.TELEGRAM_BOT_KEY
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -30,6 +31,7 @@ sealed class ValidationResult {
  *  - `default_language` must appear in `allowed_languages`
  *  - `admin_email`, when supplied (FR-PRVSN2), must match a minimal e-mail shape
  *  - `config.branding`, when supplied (issue #18), must pass [validateBranding]
+ *  - `config.telegram_bot`, when supplied (issue #35), must pass [validateTelegramBot]
  */
 object ClinicConfigValidator {
 
@@ -42,6 +44,8 @@ object ClinicConfigValidator {
     private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
     private val COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
+
+    private val TELEGRAM_BOT_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]{4,31}$")
 
     fun validate(request: CreateClinicRequest): ValidationResult {
         val errors = mutableListOf<String>()
@@ -79,9 +83,29 @@ object ClinicConfigValidator {
             errors += "admin_email is not a valid e-mail address"
         }
 
-        errors += validateBranding(request.config)
+        errors += validatePublicConfig(request.config)
 
         return if (errors.isEmpty()) ValidationResult.Ok else ValidationResult.Invalid(errors)
+    }
+
+    /** Every check on the parts of `config` the public clinic profile serves: branding and the Telegram bot. */
+    fun validatePublicConfig(config: JsonObject): List<String> = validateBranding(config) + validateTelegramBot(config)
+
+    /**
+     * Checks `config.telegram_bot`, the username of the clinic's Telegram bot,
+     * which a Telegram sign-in links to (issue #35). Absent or `null` is valid;
+     * otherwise a Telegram username without the `@`: 5–32 letters, digits and
+     * underscores, starting with a letter.
+     */
+    fun validateTelegramBot(config: JsonObject): List<String> {
+        val value = config[TELEGRAM_BOT_KEY] ?: return emptyList()
+        if (value is JsonNull) return emptyList()
+        val text = (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+        return if (text != null && TELEGRAM_BOT_REGEX.matches(text)) {
+            emptyList()
+        } else {
+            listOf("config.$TELEGRAM_BOT_KEY must be a Telegram bot username without '@'")
+        }
     }
 
     /**

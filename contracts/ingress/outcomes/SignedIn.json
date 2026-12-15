@@ -1,0 +1,10 @@
+{
+    "lang": "ru",
+    "outcomes": [
+        {
+            "type": "SignedIn",
+            "clinicName": "Клиника Здоровье",
+            "signInId": 42
+        }
+    ]
+}

@@ -45,6 +45,17 @@ class IngressRenderer(private val catalog: MessageCatalog) {
         IngressOutcome.ConsentRefused -> listOf(
             OutgoingAction.SendText(catalog.get("bot.consent.refused", lang)),
         )
+        is IngressOutcome.SignedIn -> listOf(
+            OutgoingAction.SendMenu(
+                text = catalog.get("bot.signin.done", lang, mapOf("clinic" to outcome.clinicName)),
+                options = listOf(
+                    MenuOption(id = "signin:revoke:${outcome.signInId}", label = catalog.get("bot.signin.revoke", lang)),
+                ),
+                layout = MenuLayout.VERTICAL,
+            ),
+        )
+        IngressOutcome.SignInExpired -> listOf(OutgoingAction.SendText(catalog.get("bot.signin.expired", lang)))
+        IngressOutcome.SignInRevoked -> listOf(OutgoingAction.SendText(catalog.get("bot.signin.revoked", lang)))
         is IngressOutcome.LanguagePicker -> listOf(
             OutgoingAction.SendMenu(
                 text = catalog.get("bot.language.prompt", lang),

@@ -107,6 +107,9 @@ class IngressContractFixturesTest {
         "Welcome" to listOf(IngressOutcomeDto.Welcome(goals = GoalKey.entries)),
         "ConsentRequest" to listOf(IngressOutcomeDto.ConsentRequest(clinicName = "Клиника Здоровье")),
         "ConsentRefused" to listOf(IngressOutcomeDto.ConsentRefused),
+        "SignedIn" to listOf(IngressOutcomeDto.SignedIn(clinicName = "Клиника Здоровье", signInId = 42)),
+        "SignInExpired" to listOf(IngressOutcomeDto.SignInExpired),
+        "SignInRevoked" to listOf(IngressOutcomeDto.SignInRevoked),
         "LanguagePicker" to listOf(IngressOutcomeDto.LanguagePicker(allowed = listOf("ru", "kk"))),
         "GoalPrompt" to GoalPromptKind.entries.map { IngressOutcomeDto.GoalPrompt(prompt = it) },
         "NextQuestion" to listOf(

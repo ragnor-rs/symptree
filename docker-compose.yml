@@ -73,6 +73,17 @@ services:
       - APNS_KEY_ID=${APNS_KEY_ID}
       - APNS_TEAM_ID=${APNS_TEAM_ID}
       - APNS_SANDBOX=${APNS_SANDBOX}
+      # Patient sign-in email (issue #35); blank sends no sign-in email.
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - SMTP_FROM=${SMTP_FROM}
+      - SMTP_STARTTLS=${SMTP_STARTTLS}
+      # The admin panel's nginx proxies /api/ and names the client in X-Real-IP;
+      # no other peer may (issue #35's sign-in rate limits).
+      - TRUSTED_PROXIES=admin-panel
     ports:
       - "8080:8080"
     volumes:

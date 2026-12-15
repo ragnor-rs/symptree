@@ -238,4 +238,23 @@ internal sealed interface IngressOutcomeDto {
     @Serializable
     @SerialName("LanguageNotAllowed")
     data class LanguageNotAllowed(val requested: String) : IngressOutcomeDto
+
+    /**
+     * Issue #35 — the person signed in to [clinicName]'s app from this chat.
+     * The frontend says so and offers to take it back, with the callback
+     * `signin:revoke:<signInId>`.
+     */
+    @Serializable
+    @SerialName("SignedIn")
+    data class SignedIn(val clinicName: String, val signInId: Long) : IngressOutcomeDto
+
+    /** Issue #35 — the sign-in link was unknown, expired or already used, or there was nothing to take back. */
+    @Serializable
+    @SerialName("SignInExpired")
+    data object SignInExpired : IngressOutcomeDto
+
+    /** Issue #35 — the sign-in was taken back: the app it signed in is signed out. */
+    @Serializable
+    @SerialName("SignInRevoked")
+    data object SignInRevoked : IngressOutcomeDto
 }

@@ -10,5 +10,6 @@
     "allowed_languages": [
         "kk"
     ],
-    "timezone": "UTC"
+    "timezone": "UTC",
+    "telegram_bot": null
 }

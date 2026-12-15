@@ -57,6 +57,7 @@ class PublicClinicRoutesTest {
             put("min_lead_hours", JsonPrimitive(12))
         })
         put("sources", buildJsonObject { put("internal", JsonPrimitive("secret-connection-string")) })
+        put("telegram_bot", JsonPrimitive("alpha_clinic_bot"))
     }
 
     @Test
@@ -85,6 +86,7 @@ class PublicClinicRoutesTest {
             put("default_language", JsonPrimitive("kk"))
             put("allowed_languages", JsonArray(listOf(JsonPrimitive("ru"), JsonPrimitive("kk"))))
             put("timezone", JsonPrimitive("Asia/Almaty"))
+            put("telegram_bot", JsonPrimitive("alpha_clinic_bot"))
         }
         // Whole-body equality: any extra field (id, config, api_key_hash,
         // is_active, preferences, sources) fails this, not just a named one.

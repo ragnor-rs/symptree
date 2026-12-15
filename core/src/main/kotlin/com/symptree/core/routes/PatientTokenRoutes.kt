@@ -49,8 +49,10 @@ private val strictJson = Json { ignoreUnknownKeys = false }
 
 /**
  * FR-QS8646 (issue #11) — the patient-token surface a channel server (the MCP
- * gateway, the app's backend) calls. Every route is authenticated with the
- * ingress shared secret in `X-API-Key`; a patient never calls these directly.
+ * gateway) calls. Issue and introspect are authenticated with the ingress
+ * shared secret in `X-API-Key`; revoke needs none, the token being its own
+ * proof, so the patient's app signs out with it (issue #35). The app gets its
+ * token from the public sign-in instead ([patientSignInRoutes]).
  *
  *  - `POST /api/v1/clinics/{slug}/patient-tokens` — issue a token in that clinic.
  *    No body (or `{}`) creates a new patient account; `{"account_id": "…"}` issues
@@ -62,7 +64,7 @@ private val strictJson = Json { ignoreUnknownKeys = false }
  *    clinic_slug, account_id}` for a live token, `{active: false}` for an unknown
  *    or revoked one. This is how a channel server learns the clinic from the token.
  *  - `POST /api/v1/patient-tokens/revoke` `{token}` → 204, whether or not the
- *    token was live.
+ *    token was live. No secret.
  */
 fun Route.patientTokenRoutes(
     clinicRepo: ClinicRepo,
@@ -121,8 +123,9 @@ fun Route.patientTokenRoutes(
         }
     }
 
+    // Issue #35 — no secret: presenting the token is the proof of holding it,
+    // so the patient's own app can sign out, and revoking can only end access.
     post("/api/v1/patient-tokens/revoke") {
-        if (!call.channelAuthorized(channelSharedSecret)) return@post
         val request = call.receiveOrNull<PatientTokenRequest>() ?: return@post
         patientTokens.revoke(request.token)
         call.respond(HttpStatusCode.NoContent)

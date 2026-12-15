@@ -1,5 +1,6 @@
 package com.symptree.core.config
 
+import com.symptree.core.mail.SmtpSettings
 import com.symptree.core.push.ApnsCredentials
 import com.symptree.core.push.FcmCredentials
 import java.util.Base64
@@ -30,6 +31,12 @@ data class CoreConfig(
     val apns: ApnsCredentials? = null,
     /** Issue #21 — send APNs push to Apple's sandbox (development builds) rather than production. */
     val apnsSandbox: Boolean = false,
+    /** Issue #35 — the address patients reach `core` at, which an emailed sign-in link opens; `null` sends no email. */
+    val publicBaseUrl: String? = null,
+    /** Issue #35 — the SMTP server sign-in email goes out through; `null` sends no email. */
+    val smtp: SmtpSettings? = null,
+    /** Issue #35 — the proxies (host names or addresses) whose `X-Real-IP` names the client a limit counts. */
+    val trustedProxies: List<String> = emptyList(),
 ) {
 
     /**
@@ -49,6 +56,7 @@ data class CoreConfig(
 
     companion object {
         private const val PII_KEY_BYTES = 32
+        private const val DEFAULT_SMTP_PORT = 587
 
         /** Default admin bearer-token TTL: 8 hours, expressed in minutes. */
         private const val DEFAULT_ADMIN_TOKEN_TTL_MINUTES = 480L
@@ -103,6 +111,13 @@ data class CoreConfig(
                     "Refusing to start: there is deliberately no default, so a missing var fails " +
                     "loudly here rather than falling back to a known-weak password."
             }
+            // Issue #35 — sign-in email needs both where to send from and the
+            // address its link opens; one without the other is a misconfiguration.
+            val publicBaseUrl = System.getenv("PUBLIC_BASE_URL")?.takeIf { it.isNotBlank() }
+            val smtp = smtpFromEnv()
+            check((publicBaseUrl == null) == (smtp == null)) {
+                "Sign-in email needs PUBLIC_BASE_URL and the SMTP_* settings together; only one of them is set."
+            }
             return CoreConfig(
                 port = System.getenv("PORT")?.toInt() ?: 8080,
                 postgresHost = System.getenv("POSTGRES_HOST") ?: "localhost",
@@ -124,6 +139,34 @@ data class CoreConfig(
                 fcm = fcmFromEnv(),
                 apns = apnsFromEnv(),
                 apnsSandbox = System.getenv("APNS_SANDBOX") == "true",
+                publicBaseUrl = publicBaseUrl,
+                smtp = smtp,
+                trustedProxies = System.getenv("TRUSTED_PROXIES").orEmpty()
+                    .split(',').map(String::trim).filter(String::isNotEmpty),
+            )
+        }
+
+        /**
+         * Issue #35 — `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` and
+         * `SMTP_FROM` are set together or not at all; `SMTP_PORT` defaults to
+         * 587 and `SMTP_STARTTLS` to `true`. None means no sign-in email.
+         */
+        private fun smtpFromEnv(): SmtpSettings? {
+            val host = System.getenv("SMTP_HOST")?.takeIf { it.isNotBlank() }
+            val username = System.getenv("SMTP_USERNAME")?.takeIf { it.isNotBlank() }
+            val password = System.getenv("SMTP_PASSWORD")?.takeIf { it.isNotBlank() }
+            val from = System.getenv("SMTP_FROM")?.takeIf { it.isNotBlank() }
+            if (host == null && username == null && password == null && from == null) return null
+            check(host != null && username != null && password != null && from != null) {
+                "Sign-in email needs SMTP_HOST, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM together; only some are set."
+            }
+            return SmtpSettings(
+                host = host,
+                port = System.getenv("SMTP_PORT")?.takeIf { it.isNotBlank() }?.toInt() ?: DEFAULT_SMTP_PORT,
+                username = username,
+                password = password,
+                from = from,
+                startTls = System.getenv("SMTP_STARTTLS") != "false",
             )
         }
 
