@@ -329,6 +329,7 @@ documents:
   files:
   - '*.md'
   - admin-panel/*.md
+  - docs/*.md
   entry_points:
   - README.md
   - CLAUDE.md
@@ -346,12 +347,22 @@ documents:
     - README.md
     derived_from: []
   - document: CONTRIBUTING.md
-    may_name: []
+    may_name:
+    - docs/router-eval.md
     derived_from: []
   - document: README.md
     may_name:
+    - CHANGELOG.md
     - CONTRIBUTING.md
     - SECURITY.md
+    - docs/clinical-content.md
+    - docs/router-eval.md
+    derived_from: []
+  - document: docs/clinical-content.md
+    may_name: []
+    derived_from: []
+  - document: docs/router-eval.md
+    may_name: []
     derived_from: []
   - document: SECURITY.md
     may_name:
