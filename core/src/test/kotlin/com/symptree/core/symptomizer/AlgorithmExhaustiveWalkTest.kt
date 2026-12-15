@@ -14,7 +14,7 @@ import kotlin.test.fail
  *     (b) clinic_action ∈ {BOOK_APPOINTMENT, BYPASS_APPOINTMENT,
  *                          RECOMMEND_PHARMACY, RECOMMEND_SELF_CARE}
  *     (c) specialist is null or a non-blank string
- *     (d) diagnosis + action have non-blank "ru" and "kk" entries
+ *     (d) diagnosis + action have non-blank "ru" and "en" entries
  *
  * Depth is capped at 100 to catch accidental cycles.
  */
@@ -86,8 +86,8 @@ class AlgorithmExhaustiveWalkTest {
                 "[$fileName/${c.id}] specialist is non-null but blank",
             )
         }
-        // (d) diagnosis + action have non-blank ru + kk
-        for (lang in listOf("ru", "kk")) {
+        // (d) diagnosis + action have non-blank ru + en
+        for (lang in listOf("ru", "en")) {
             val dg = c.diagnosis[lang]
             assertTrue(
                 dg != null && dg.isNotBlank(),

@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 /**
  * AC-W3WDWH.9 — build-time sweep: no user-facing string literal in Russian
- * Cyrillic or Kazakh Cyrillic may live in non-test code under the directories
+ * Cyrillic may live in non-test code under the directories
  * listed by [SWEEPED_DIRS]. All such chrome strings must come from a catalog.
  *
  * FR-VWRNDR supersedes the old "core ships the i18n catalog" half of AC-W3WDWH.9:
@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
  *  - the i18n/ resource directories (the catalog itself)
  *  - the algorithms/ resource directory (algorithm trees live there)
  *  - file-header / KDoc comment blocks (` * `-prefixed lines and `//`-prefixed
- *    full-line comments) where Russian / Kazakh helper docs are legitimate.
+ *    full-line comments) where Russian helper docs are legitimate.
  *
  * A *literal* is detected as a quoted Kotlin string `"..."` containing a
  * Cyrillic letter. Multi-line literals (`""" ... """`) are also scanned.

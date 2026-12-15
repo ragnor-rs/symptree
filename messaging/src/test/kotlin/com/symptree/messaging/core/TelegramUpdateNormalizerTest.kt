@@ -25,7 +25,7 @@ class TelegramUpdateNormalizerTest {
             chatId = 555L,
             text = "у меня болит",
             firstName = "Aigul",
-            languageCode = "kk",
+            languageCode = "en",
         )
 
         val incoming = TelegramUpdateNormalizer.normalize(update)
@@ -33,7 +33,7 @@ class TelegramUpdateNormalizerTest {
         assertNotNull(incoming, "normalize must produce an IncomingMessage for a text update")
         assertEquals(Platform.TELEGRAM, incoming.user.platform)
         assertEquals("555", incoming.user.id, "PlatformUser id must be the Telegram chat id as a string")
-        assertEquals("kk", incoming.user.languageCode, "language_code must be propagated to PlatformUser")
+        assertEquals("en", incoming.user.languageCode, "language_code must be propagated to PlatformUser")
         assertEquals("у меня болит", incoming.text)
     }
 

@@ -39,7 +39,7 @@ class OutcomeKeyCoverageTest {
     /** One representative instance of every semantic outcome variant. */
     private fun allOutcomes(): List<IngressOutcome> = buildList {
         add(IngressOutcome.Welcome(GoalKey.entries))
-        add(IngressOutcome.LanguagePicker(listOf("ru", "kk")))
+        add(IngressOutcome.LanguagePicker(listOf("ru", "en")))
         add(IngressOutcome.ConsentRequest("Clinic"))
         add(IngressOutcome.ConsentRefused)
         GoalPromptKind.entries.forEach { add(IngressOutcome.GoalPrompt(it)) }
@@ -62,7 +62,7 @@ class OutcomeKeyCoverageTest {
         add(IngressOutcome.BookingConfirmed("Dr A", slotAt, "UTC"))
         add(IngressOutcome.BookingContactClinic)
         add(IngressOutcome.NoAlgorithmMatch)
-        add(IngressOutcome.LanguageChanged("kk"))
+        add(IngressOutcome.LanguageChanged("en"))
         add(IngressOutcome.LanguageNotAllowed("en"))
     }
 
@@ -74,7 +74,7 @@ class OutcomeKeyCoverageTest {
 
     @Test
     fun `every outcome variant renders fully-backed chrome in every language bundle`() {
-        for (lang in listOf("ru", "kk")) {
+        for (lang in listOf("ru", "en")) {
             for (outcome in allOutcomes()) {
                 val strings = renderer.render(lang, outcome).flatMap { chromeStrings(it) }
                 for (s in strings) {
@@ -100,7 +100,7 @@ class OutcomeKeyCoverageTest {
             "same_day" to "bot.reminder.same_day",
             "post_visit_feedback" to "bot.feedback.prompt",
         )
-        for (lang in listOf("ru", "kk")) {
+        for (lang in listOf("ru", "en")) {
             for ((kind, key) in kindKeys) {
                 assertTrue(catalog.has(key, lang), "reminder kind '$kind' → '$key' missing in [$lang] bundle")
             }

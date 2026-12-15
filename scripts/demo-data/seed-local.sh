@@ -32,7 +32,7 @@ curl -sf "$CORE/health" >/dev/null || { echo "core is not answering at $CORE —
 status=$(curl -s -o /dev/null -w '%{http_code}' "$CORE/api/v1/clinics/$SLUG" -H "X-API-Key: $PLATFORM_ADMIN_API_KEY")
 PASSWORD="${DEMO_ADMIN_PASSWORD:-}"
 if [ "$status" = 404 ]; then
-    body=$(printf '{"slug":"%s","name":"Demo Clinic","default_language":"ru","allowed_languages":["ru","kk"],"admin_email":"%s"}' "$SLUG" "$ADMIN_EMAIL")
+    body=$(printf '{"slug":"%s","name":"Demo Clinic","default_language":"ru","allowed_languages":["ru","en"],"admin_email":"%s"}' "$SLUG" "$ADMIN_EMAIL")
     PASSWORD=$(curl -sf -X POST "$CORE/api/v1/clinics" -H "X-API-Key: $PLATFORM_ADMIN_API_KEY" \
         -H 'Content-Type: application/json' -d "$body" | json 'd["admin"]["temp_password"]')
     echo "clinic '$SLUG' created — admin login: clinic=$SLUG email=$ADMIN_EMAIL password=$PASSWORD"
@@ -40,7 +40,7 @@ else
     echo "clinic '$SLUG' already exists (HTTP $status)"
 fi
 
-# 2. Trees: inserted the way the seed loader inserts, skipped when present.
+# 2. Trees: inserted, or their text refreshed where the same version is already present.
 python3 -I - "$TREES"/*.json <<'PY' | "${PSQL[@]}"
 import json, sys
 for path in sys.argv[1:]:
@@ -48,9 +48,8 @@ for path in sys.argv[1:]:
     d = json.loads(raw)
     meta = json.dumps(d["metadata"], ensure_ascii=False)
     print(f"INSERT INTO algorithms (algorithm_key, version, metadata, tree, is_active) "
-          f"SELECT '{d['algorithm_id']}', '{d['version']}', $m${meta}$m$::jsonb, $t${raw}$t$::jsonb, TRUE "
-          f"WHERE NOT EXISTS (SELECT 1 FROM algorithms WHERE algorithm_key = '{d['algorithm_id']}' "
-          f"AND version = '{d['version']}');")
+          f"VALUES ('{d['algorithm_id']}', '{d['version']}', $m${meta}$m$::jsonb, $t${raw}$t$::jsonb, TRUE) "
+          f"ON CONFLICT (algorithm_key, version) DO UPDATE SET metadata = EXCLUDED.metadata, tree = EXCLUDED.tree;")
 PY
 for f in "$TREES"/*.json; do
     key=$(json 'd["algorithm_id"]' < "$f")
@@ -72,7 +71,7 @@ AUTH="Authorization: Bearer $TOKEN"
 API="$CORE/api/v1/admin"
 
 curl -sf -o /dev/null -X PUT "$API/clinic-settings" -H "$AUTH" -H 'Content-Type: application/json' \
-    -d '{"timezone":"Asia/Almaty","min_lead_hours":2,"first_day_of_week":1,"default_language":"ru","allowed_languages":["ru","kk"]}'
+    -d '{"timezone":"Asia/Almaty","min_lead_hours":2,"first_day_of_week":1,"default_language":"ru","allowed_languages":["ru","en"]}'
 echo "settings: Asia/Almaty, min lead 2h"
 
 existing=$(curl -sf "$API/doctors" -H "$AUTH" | json 'len(d)')

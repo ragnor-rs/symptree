@@ -3,7 +3,7 @@
 # Flat Map<String, String> keyed by dot-notation paths (loaded by
 # com.symptree.messaging.i18n.MessageCatalog.loadFromClasspath). One disjoint key
 # set spanning BOTH paths: ingress chrome + reminder/feedback/booking-outgoing.
-# Keep in lockstep with kk.yaml — same key set, language-specific values.
+# Keep in lockstep with en.yaml — same key set, language-specific values.
 # {param} tokens are interpolated by the renderer.
 
 # --- Welcome + goal-pick menu -------------------------------------------------
@@ -49,7 +49,7 @@ bot.booking.contact_clinic: "Хорошо. Чтобы подобрать удо�
 
 # --- Conclusion ---------------------------------------------------------------
 # Urgency icons are view artifacts selected off the Urgency enum (AC-VWRNDR.7);
-# language-independent, so ru and kk hold the same glyph.
+# language-independent, so ru and en hold the same glyph.
 bot.conclusion.urgency.emergency: "🚨"
 bot.conclusion.urgency.urgent: "⚠️"
 bot.conclusion.urgency.routine: "📌"
@@ -64,7 +64,7 @@ bot.conclusion.cta.self_care: "Попробуйте домашние меры и
 # --- Language switch ----------------------------------------------------------
 bot.language.prompt: "Выберите язык:"
 bot.language.option.ru: "Русский"
-bot.language.option.kk: "Қазақша"
+bot.language.option.en: "English"
 bot.language.changed: "Язык переключён на {language}."
 bot.language.not_allowed: "Язык {language} недоступен для этой клиники."
 

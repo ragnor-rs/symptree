@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Боль в горле",
-      "kk": "Тамақтың ауыруы"
+      "en": "Sore throat"
     },
     "category": "sore_throat",
     "age_group": "adult",
@@ -16,33 +16,33 @@
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 1: признак A присутствует?",
-        "kk": "ДЕМО, 1-сұрақ: A белгісі бар ма?"
+        "en": "DEMO, question 1: is sign A present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_2" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_2" }
       ]
     },
     "q_demo_2": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 2: признак B присутствует?",
-        "kk": "ДЕМО, 2-сұрақ: B белгісі бар ма?"
+        "en": "DEMO, question 2: is sign B present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_routine" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_3" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_routine" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_3" }
       ]
     },
     "q_demo_3": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 3: признак C присутствует?",
-        "kk": "ДЕМО, 3-сұрақ: C белгісі бар ма?"
+        "en": "DEMO, question 3: is sign C present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_pharmacy" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "conclusion_demo_self_care" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_pharmacy" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "conclusion_demo_self_care" }
       ]
     },
     "conclusion_demo_urgent": {
@@ -50,11 +50,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "ДЕМО-исход 1: пример срочного исхода. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 1: шұғыл қорытынды мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 1: sample urgent outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — предлагается запись к специалисту.",
-        "kk": "ДЕМО: әрекет мысалы — маманға жазылу ұсынылады."
+        "en": "DEMO: sample action — a specialist booking is offered."
       },
       "specialist": "therapist",
       "tests": [],
@@ -68,11 +68,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "ДЕМО-исход 2: пример планового исхода. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 2: жоспарлы қорытынды мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 2: sample routine outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — предлагается плановая запись.",
-        "kk": "ДЕМО: әрекет мысалы — жоспарлы жазылу ұсынылады."
+        "en": "DEMO: sample action — a routine booking is offered."
       },
       "specialist": "therapist",
       "tests": [],
@@ -86,11 +86,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "ДЕМО-исход 3: пример исхода с направлением в аптеку. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 3: дәріханаға жіберу мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 3: sample outcome referring to a pharmacy. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — запись не нужна.",
-        "kk": "ДЕМО: әрекет мысалы — жазылу қажет емес."
+        "en": "DEMO: sample action — no booking needed."
       },
       "specialist": null,
       "tests": [],
@@ -104,11 +104,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "ДЕМО-исход 4: пример исхода самопомощи. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 4: өзіне-өзі көмек көрсету мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 4: sample self-care outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — наблюдение без записи.",
-        "kk": "ДЕМО: әрекет мысалы — жазылусыз бақылау."
+        "en": "DEMO: sample action — watch and wait, no booking."
       },
       "specialist": null,
       "tests": [],

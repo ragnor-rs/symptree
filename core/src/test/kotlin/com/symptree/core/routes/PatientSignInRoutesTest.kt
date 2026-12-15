@@ -261,13 +261,13 @@ class PatientSignInRoutesTest {
     fun `an email sign-in mails a link, opening it approves nothing, pressing its button does`() = testApplication {
         installApp()
         val c = clinic("si-mail")
-        val requestId = started(c.slug, """{"email":"Pat@Example.com","language":"kk"}""")
+        val requestId = started(c.slug, """{"email":"Pat@Example.com","language":"en"}""")
             .getValue("request_id").jsonPrimitive.content
 
         val mail = sent.single()
         assertEquals("Pat@Example.com", mail.to)
         assertEquals(c.name, mail.clinicName)
-        assertEquals("kk", mail.language)
+        assertEquals("en", mail.language)
         assertTrue(mail.link.startsWith("https://public.test${PatientSignInService.EMAIL_LINK_PATH}?t="), mail.link)
         val linkSecret = mail.link.substringAfter("t=")
 

@@ -63,16 +63,16 @@ class EvalScoresTest {
             outcome("intent", "ru", expected = "SYMPTOM", validated = "SYMPTOM"),
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING"),
             outcome("intent", "ru", expected = "BOOKING", rejection = Reason.LOW_CONFIDENCE.name),
-            outcome("intent", "kk", expected = "FAQ", validated = "FAQ"),
+            outcome("intent", "en", expected = "FAQ", validated = "FAQ"),
         )
         val ru = scores(outcomes, "ru", "intent")
         assertEquals(Rate(1, 3), ru.accuracy)
         assertEquals(mapOf("BOOKING" to Rate(0, 1), "SYMPTOM" to Rate(1, 2)), ru.byClass)
         assertEquals(mapOf("LOW_CONFIDENCE" to 1), ru.rejections)
 
-        val kk = scores(outcomes, "kk", "intent")
-        assertEquals(Rate(1, 1), kk.accuracy)
-        assertEquals(mapOf("FAQ" to Rate(1, 1)), kk.byClass)
+        val en = scores(outcomes, "en", "intent")
+        assertEquals(Rate(1, 1), en.accuracy)
+        assertEquals(mapOf("FAQ" to Rate(1, 1)), en.byClass)
     }
 
     @Test
@@ -97,16 +97,16 @@ class EvalScoresTest {
     @Test
     fun `option mapping carries its accuracy, clarifying-question rate and low-confidence fallback rate`() {
         val outcomes = listOf(
-            outcome("option", "kk", expected = "yes", validated = "yes"),
-            outcome("option", "kk", expected = "yes", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to "Which?")),
-            outcome("option", "kk", expected = "no", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to null)),
-            outcome("option", "kk", expected = "no", rejection = Reason.LOW_CONFIDENCE.name),
+            outcome("option", "en", expected = "yes", validated = "yes"),
+            outcome("option", "en", expected = "yes", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to "Which?")),
+            outcome("option", "en", expected = "no", rejection = Reason.NULL_PICK.name, raw = mapOf("clarifying_question" to null)),
+            outcome("option", "en", expected = "no", rejection = Reason.LOW_CONFIDENCE.name),
         )
-        val kk = scores(outcomes, "kk", "option")
-        assertEquals(Rate(1, 4), kk.accuracy)
-        assertEquals(Rate(1, 4), kk.clarifyingQuestions)
-        assertEquals(Rate(1, 4), kk.lowConfidenceFallbacks)
-        assertEquals(mapOf("LOW_CONFIDENCE" to 1, "NULL_PICK" to 2), kk.rejections)
+        val en = scores(outcomes, "en", "option")
+        assertEquals(Rate(1, 4), en.accuracy)
+        assertEquals(Rate(1, 4), en.clarifyingQuestions)
+        assertEquals(Rate(1, 4), en.lowConfidenceFallbacks)
+        assertEquals(mapOf("LOW_CONFIDENCE" to 1, "NULL_PICK" to 2), en.rejections)
     }
 
     @Test
@@ -143,12 +143,12 @@ class EvalScoresTest {
             outcome("tree", "ru", expected = "tree_a", validated = "tree_a", latencyMs = 1_000),
             outcome("tree", "ru", expected = "tree_a", validated = "tree_a", latencyMs = 5_000),
             // Another language's calls are no part of a Russian turn.
-            outcome("intent", "kk", expected = "SYMPTOM", validated = "SYMPTOM", latencyMs = 9_000),
+            outcome("intent", "en", expected = "SYMPTOM", validated = "SYMPTOM", latencyMs = 9_000),
         )
         val languages = Scorer.score(outcomes, prices = null).languages
         // The four turns take 1 100, 1 300, 5 100 and 5 300 ms.
         assertEquals(Latency(p50Ms = 1_300, p95Ms = 5_300, of = 4), languages.getValue("ru").journeyEntryTurn)
-        assertNull(languages.getValue("kk").journeyEntryTurn, "a language with no tree call has no turn")
+        assertNull(languages.getValue("en").journeyEntryTurn, "a language with no tree call has no turn")
     }
 
     @Test
@@ -158,7 +158,7 @@ class EvalScoresTest {
             outcome("intent", "ru", expected = "FAQ", validated = "FAQ", tokens = 3_000L to 300L),
             // Reported no usage: not priced, and not in the denominator.
             outcome("intent", "ru", expected = "FAQ", validated = "FAQ"),
-            outcome("tree", "kk", expected = "tree_a", validated = "tree_a", tokens = 500_000L to 0L),
+            outcome("tree", "en", expected = "tree_a", validated = "tree_a", tokens = 500_000L to 0L),
         )
         val scored = Scorer.score(outcomes, TokenPrices(inputPerMillion = 2.0, outputPerMillion = 8.0))
         val intent = scored.languages.getValue("ru").calls.getValue("intent").cost
@@ -167,7 +167,7 @@ class EvalScoresTest {
         assertEquals(400, intent.completionTokens)
         assertEquals(0.0112, checkNotNull(intent.usd), 1e-9)
         assertEquals(0.0056, checkNotNull(intent.perCallUsd), 1e-9)
-        // 0.0112 for the Russian intent calls and 1.0 for the Kazakh tree call.
+        // 0.0112 for the Russian intent calls and 1.0 for the English tree call.
         assertEquals(1.0112, checkNotNull(scored.costUsd), 1e-9)
         // The run's cost covers three of the four calls, and says so.
         assertEquals(3, scored.pricedCalls)
@@ -213,18 +213,18 @@ class EvalScoresTest {
         val outcomes = listOf(
             outcome("intent", "ru", expected = "SYMPTOM", validated = "SYMPTOM", name = "passes"),
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING", name = "wrong-class"),
-            outcome("option", "kk", expected = "yes", rejection = Reason.NULL_PICK.name, name = "null-pick"),
-            outcome("tree", "kk", expected = "tree_a", raw = treePick(2, "tree_b"), name = "below-floor"),
+            outcome("option", "en", expected = "yes", rejection = Reason.NULL_PICK.name, name = "null-pick"),
+            outcome("tree", "en", expected = "tree_a", raw = treePick(2, "tree_b"), name = "below-floor"),
             outcome("tree", "ru", expected = "tree_a", raw = treePick(null, null), name = "no-pick"),
-            outcome("intent", "kk", expected = "FAQ", error = "IOException: timed out", raw = null, name = "failed-call"),
+            outcome("intent", "en", expected = "FAQ", error = "IOException: timed out", raw = null, name = "failed-call"),
         )
         assertEquals(
             listOf(
                 FailingCase("wrong-class", "intent", "ru", expected = "SYMPTOM", got = "BOOKING"),
-                FailingCase("null-pick", "option", "kk", expected = "yes", got = "rejected: NULL_PICK"),
-                FailingCase("below-floor", "tree", "kk", expected = "tree_a", got = "rejected: BELOW_FLOOR"),
+                FailingCase("null-pick", "option", "en", expected = "yes", got = "rejected: NULL_PICK"),
+                FailingCase("below-floor", "tree", "en", expected = "tree_a", got = "rejected: BELOW_FLOOR"),
                 FailingCase("no-pick", "tree", "ru", expected = "tree_a", got = TreeCase.NO_ALGORITHM_MATCH),
-                FailingCase("failed-call", "intent", "kk", expected = "FAQ", got = "failed: IOException: timed out"),
+                FailingCase("failed-call", "intent", "en", expected = "FAQ", got = "failed: IOException: timed out"),
             ),
             Scorer.failing(outcomes),
         )
@@ -239,8 +239,8 @@ class EvalScoresTest {
         val outcomes = listOf(
             outcome("intent", "ru", expected = "SYMPTOM", validated = "SYMPTOM", latencyMs = 400, tokens = 1_000L to 0L),
             outcome("intent", "ru", expected = "SYMPTOM", validated = "BOOKING", latencyMs = 600, tokens = 1_000L to 0L),
-            outcome("intent", "kk", expected = "FAQ", validated = "FAQ", latencyMs = 3_500),
-            outcome("tree", "kk", expected = "tree_a", raw = treePick(7, null), latencyMs = 200),
+            outcome("intent", "en", expected = "FAQ", validated = "FAQ", latencyMs = 3_500),
+            outcome("tree", "en", expected = "tree_a", raw = treePick(7, null), latencyMs = 200),
             outcome("option", "ru", expected = "yes", rejection = Reason.LOW_CONFIDENCE.name, latencyMs = 50),
         )
         val record = EvalRecord(
@@ -257,7 +257,7 @@ class EvalScoresTest {
             lines.first(),
         )
         // Languages are columns, in name order.
-        assertTrue("| Score | kk | ru |" in lines, lines.joinToString("\n"))
+        assertTrue("| Score | en | ru |" in lines, lines.joinToString("\n"))
         for (row in listOf(
             "| Intent accuracy | 1/1 (100%) | 1/2 (50%) |",
             "| – `FAQ` | 1/1 (100%) | – |",

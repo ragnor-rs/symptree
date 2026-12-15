@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * The repository ships exactly one **synthetic demo tree**. It carries no
  * clinical meaning — its text is placeholder content — but it is the reference
  * example for the schema in technical-spec.md § 2.2, so it must parse, validate
- * against RU+KK, and exercise every [Urgency] and [ClinicAction] value.
+ * against RU+EN, and exercise every [Urgency] and [ClinicAction] value.
  */
 class AlgorithmResourcesTest {
 
@@ -44,11 +44,11 @@ class AlgorithmResourcesTest {
     }
 
     @Test
-    fun `every shipped algorithm validates against RU+KK`() {
+    fun `every shipped algorithm validates against RU+EN`() {
         for (file in AlgorithmTestFixtures.listFixtureFiles()) {
             val algo = json.decodeFromString(Algorithm.serializer(), file.readText())
             // Should not throw.
-            AlgorithmIngestionValidator.validate(algo, setOf("ru", "kk"))
+            AlgorithmIngestionValidator.validate(algo, setOf("ru", "en"))
         }
     }
 

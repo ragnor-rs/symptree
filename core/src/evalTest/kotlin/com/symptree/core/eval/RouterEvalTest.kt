@@ -77,8 +77,8 @@ class RouterEvalTest {
     )
     private val treeCase = TreeCase(
         name = "tree-case",
-        family = "plain_kk",
-        language = "kk",
+        family = "plain_en",
+        language = "en",
         message = "m",
         expected = "tree_b",
         note = "n",
@@ -98,15 +98,15 @@ class RouterEvalTest {
     )
     private val allCases = listOf(intentCase, treeCase, optionCase)
 
-    private fun tree(id: String, ru: String, kk: String, category: String) = Algorithm(
+    private fun tree(id: String, ru: String, en: String, category: String) = Algorithm(
         algorithmId = id,
         version = "1.0.0",
-        metadata = AlgorithmMetadata(mapOf("ru" to ru, "kk" to kk), category, "adult", 1),
+        metadata = AlgorithmMetadata(mapOf("ru" to ru, "en" to en), category, "adult", 1),
         entryPoint = "q",
         nodes = emptyMap(),
     )
 
-    private val trees = listOf(tree("tree_a", "А по-русски", "А қазақша", "a"), tree("tree_b", "Б по-русски", "Б қазақша", "b"))
+    private val trees = listOf(tree("tree_a", "А по-русски", "A in English", "a"), tree("tree_b", "Б по-русски", "B in English", "b"))
 
     /** Holds the history file and the README, apart from [resultsDir]. */
     @TempDir
@@ -287,7 +287,7 @@ class RouterEvalTest {
         assertEquals("model-under-test", results.model)
         assertEquals(listOf("intent-case", "tree-case", "option-case"), results.cases.map { it.name })
         assertEquals(listOf("intent", "tree", "option"), results.cases.map { it.call })
-        assertEquals(listOf("ru", "kk", "ru"), results.cases.map { it.language })
+        assertEquals(listOf("ru", "en", "ru"), results.cases.map { it.language })
         assertEquals(listOf("BOOKING", "tree_b", "yes"), results.cases.map { it.expected })
         assertEquals(listOf<String?>("BOOKING", "tree_b", "yes"), results.cases.map { it.validated })
 
@@ -414,7 +414,7 @@ class RouterEvalTest {
         val client = ScriptedClient()
         outcomes(client, treeCase)
         assertEquals(
-            listOf(AlgorithmCandidate(1, "А қазақша", "a"), AlgorithmCandidate(2, "Б қазақша", "b")),
+            listOf(AlgorithmCandidate(1, "A in English", "a"), AlgorithmCandidate(2, "B in English", "b")),
             client.candidatesSeen,
         )
     }

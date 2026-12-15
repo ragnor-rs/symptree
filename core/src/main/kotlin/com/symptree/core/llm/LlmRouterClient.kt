@@ -1,5 +1,6 @@
 package com.symptree.core.llm
 
+import com.symptree.core.model.Languages
 import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.QuestionNode
 
@@ -53,7 +54,7 @@ interface LlmRouterClient {
      * @param userMessage the raw user text (already PII-stripped at the
      *                    transport layer where applicable).
      * @param language    BCP-47 / ISO-639 language code of [userMessage]
-     *                    (e.g., `"en"`, `"ru"`, `"kk"`).
+     *                    (e.g., `"ru"`, `"en"`).
      * @param availableIntents the set of intents the calling clinic has
      *                    enabled. The LLM must not return anything outside
      *                    this set; structured outputs enforce it.
@@ -135,14 +136,12 @@ data class AlgorithmCandidate(
     companion object {
         /**
          * The candidate [algorithm] is offered as under row [id], named in
-         * [language] — falling back to Russian, then to any name it carries.
+         * [language] by [Languages.pick].
          */
         fun of(id: Long, algorithm: Algorithm, language: String): AlgorithmCandidate =
             AlgorithmCandidate(
                 id = id,
-                displayName = algorithm.metadata.name[language]
-                    ?: algorithm.metadata.name["ru"]
-                    ?: algorithm.metadata.name.values.firstOrNull().orEmpty(),
+                displayName = Languages.pick(algorithm.metadata.name, language),
                 category = algorithm.metadata.category,
             )
     }

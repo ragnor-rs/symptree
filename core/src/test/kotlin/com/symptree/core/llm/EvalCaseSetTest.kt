@@ -120,16 +120,20 @@ class EvalCaseSetTest {
     fun `a family's script and language match its name`() {
         for (case in allCases) {
             val hasCyrillic = case.message.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.CYRILLIC }
+            val hasLatin = case.message.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
             when (case.family) {
-                "plain_ru" -> assertEquals("ru", case.language, "${case.name} is plain RU in another language")
-                "plain_kk" -> assertEquals("kk", case.language, "${case.name} is plain KK in another language")
-                "kk_latin" -> {
-                    assertEquals("kk", case.language, "${case.name} is Latin-script KK in another language")
-                    assertTrue(!hasCyrillic, "${case.name} is Latin-script KK but carries Cyrillic: ${case.message}")
+                "plain_ru" -> {
+                    assertEquals("ru", case.language, "${case.name} is plain RU in another language")
+                    assertTrue(hasCyrillic, "${case.name} is plain RU but carries no Cyrillic text: ${case.message}")
                 }
-            }
-            if (case.family in setOf("plain_ru", "plain_kk")) {
-                assertTrue(hasCyrillic, "${case.name} carries no Cyrillic text: ${case.message}")
+                "plain_en" -> {
+                    assertEquals("en", case.language, "${case.name} is plain EN in another language")
+                    assertTrue(!hasCyrillic, "${case.name} is plain EN but carries Cyrillic: ${case.message}")
+                }
+                "code_switch" -> assertTrue(
+                    hasCyrillic && hasLatin,
+                    "${case.name} switches between Russian and English but carries only one script: ${case.message}",
+                )
             }
         }
     }
@@ -242,9 +246,8 @@ class EvalCaseSetTest {
         /** The keys a case spells AC-4V4M53.3's families by. */
         val FAMILIES = setOf(
             "plain_ru",
-            "plain_kk",
+            "plain_en",
             "code_switch",
-            "kk_latin",
             "colloquial",
             "no_tree",
             INJECTION,

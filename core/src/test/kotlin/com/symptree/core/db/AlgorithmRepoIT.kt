@@ -105,24 +105,24 @@ class AlgorithmRepoIT {
         val conclusion: Node = ConclusionNode(
             id = "c1",
             urgency = Urgency.ROUTINE,
-            diagnosis = mapOf("ru" to "Тест", "kk" to "Тест"),
-            action = mapOf("ru" to "Терапевт", "kk" to "Терапевт"),
+            diagnosis = mapOf("ru" to "Тест", "en" to "Test"),
+            action = mapOf("ru" to "Терапевт", "en" to "Therapist"),
             specialist = "therapist",
             clinicAction = ClinicAction.BOOK_APPOINTMENT,
             followUpDays = 7,
         )
         val question: Node = QuestionNode(
             id = "q1",
-            text = mapOf("ru" to "Вопрос?", "kk" to "Сұрақ?"),
+            text = mapOf("ru" to "Вопрос?", "en" to "Question?"),
             options = listOf(
-                Option(value = "yes", label = mapOf("ru" to "Да", "kk" to "Иә"), next = "c1"),
+                Option(value = "yes", label = mapOf("ru" to "Да", "en" to "Yes"), next = "c1"),
             ),
         )
         return Algorithm(
             algorithmId = key,
             version = version,
             metadata = AlgorithmMetadata(
-                name = mapOf("ru" to "Имя", "kk" to "Аты"),
+                name = mapOf("ru" to "Имя", "en" to "Name"),
                 category = "neurology",
                 ageGroup = "adult",
                 estimatedTimeMinutes = 1,

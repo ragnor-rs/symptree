@@ -4,11 +4,12 @@ import com.symptree.core.model.BRANDING_FIELDS
 import com.symptree.core.model.BRANDING_KEY
 import com.symptree.core.model.BRANDING_LOGO_URL
 import com.symptree.core.model.CreateClinicRequest
+import com.symptree.core.model.Languages
 import com.symptree.core.model.TELEGRAM_BOT_KEY
+import java.net.URI
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import java.net.URI
 
 /**
  * Result of validating a [CreateClinicRequest] body.
@@ -35,7 +36,7 @@ sealed class ValidationResult {
  */
 object ClinicConfigValidator {
 
-    private val SUPPORTED_LANGUAGES = setOf("ru", "kk", "tr", "uz", "kg", "ka")
+    private val SUPPORTED_LANGUAGES = Languages.SUPPORTED
     private val SLUG_REGEX = Regex("^[a-z0-9-]{3,64}$")
 
     // Minimal e-mail shape check — one local part, one @, a dotted domain. The

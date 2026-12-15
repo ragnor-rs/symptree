@@ -16,7 +16,7 @@ M2 ships 8 FRs (see `specs/frs/`):
 M3WYNS — multi-tenant clinic model + clinic-admin REST
 KT4697 — algorithm catalog + multilingual tree walker
 PWVTT4 — symptomizer session + LLM router (intent + free-form parsing)
-W3WDWH — Telegram bot patient journey (RU + KK)
+W3WDWH — Telegram bot patient journey (RU + EN)
 YDANPW — medical data-source abstraction + canonical doctor catalog
 W03362 — internal scheduler + auto-booking (first-available)
 MG7TSR — clinic-user auth + clinic-admin panel REST
@@ -110,7 +110,7 @@ symptree/
 │       ├── i18n/                  # the single view-layer catalog (FR-VWRNDR)
 │       │   ├── MessageCatalog.kt        # unified ingress + reminder/feedback chrome
 │       │   ├── SlotFormatter.kt         # dd.MM HH:mm / HH:mm clinic-local formatting
-│       │   └── resources i18n/{ru,kk}.yaml
+│       │   └── resources i18n/{ru,en}.yaml
 │       ├── adapter/               # TelegramAdapter (M2 wired); WhatsAppAdapter (M3 stub)
 │       ├── core/                  # Handlers + IngressRenderer (semantic→chrome, VWRNDR)
 │       ├── outgoing/              # /bot-internal/outgoing (shared-secret gated, W03362/VWRNDR)
@@ -124,7 +124,7 @@ symptree/
     └── src/
         ├── api/                   # ApiClient (Bearer attach + 401→login) + wire types
         ├── auth/                  # in-memory token + AuthProvider
-        ├── i18n/                  # ru/kk catalog + provider (compile-time + runtime parity)
+        ├── i18n/                  # ru/en catalog + provider (compile-time + runtime parity)
         ├── components/            # Layout, UrgencyBadge, ConfirmDialog
         ├── lib/                   # pure helpers: schedule validation, formatting
         └── pages/                 # Login, Doctors, ScheduleEditor, Sessions, SessionDetail, Bookings
@@ -144,7 +144,7 @@ The `messaging` module does NOT depend on `core`. They communicate over HTTP onl
 | Serialization | `kotlinx-serialization-json` | Idiomatic Kotlin; multiplatform-ready. |
 | Multi-tenancy | `clinic_id` carried explicitly on every row + every request | No row-level security in Postgres yet; enforced in the route boundary and the repo signatures. |
 | Algorithm storage | Postgres JSONB column for the tree body, normalized metadata columns alongside | Tree shape is irregular and versioned; JSONB allows schema migrations on individual algorithms without DDL. |
-| Algorithm i18n | `text: {ru: "...", kk: "..."}` nested object on each node | Single source-of-truth tree per algorithm version; scales to N languages by adding catalog entries, no schema change. |
+| Algorithm i18n | `text: {ru: "...", en: "..."}` nested object on each node | Single source-of-truth tree per algorithm version; scales to N languages by adding catalog entries, no schema change. |
 | LLM coupling | `LlmRouterClient` port; M2 default impl = OpenAI GPT-4 / 4-Turbo | Vendor abstraction so Claude / Llama can swap in later (per spec §14.5.2). Default chosen for spec's "High" recommendation + multilingual quality. |
 | LLM safety | All LLM output validated against the algorithm walker before applying | The LLM is auxiliary (requirements.md § 2.3). Intent picks not in `{symptom, booking, faq, fallback}` rejected; option picks not in current node's option set rejected. |
 | Session storage | One row per session; `history` is JSONB | Current-state reads dominate over replay analytics in M2; JSONB blob is the simpler shape. |
@@ -169,7 +169,7 @@ CREATE TABLE clinics (
   id              BIGSERIAL PRIMARY KEY,
   slug            TEXT NOT NULL UNIQUE,
   name            TEXT NOT NULL,
-  default_language TEXT NOT NULL,           -- ISO code: 'ru' | 'kk' | 'tr' | 'uz' | 'kg' | 'ka'
+  default_language TEXT NOT NULL,           -- ISO code: 'ru' | 'en'
   allowed_languages TEXT[] NOT NULL,
   config          JSONB NOT NULL DEFAULT '{}'::jsonb,  -- service catalog, per-source connection config, API key hash, preferences. preferences.timezone = IANA zone id (e.g. 'Asia/Tbilisi'), default 'UTC' — anchors doctor_weekly_hours wall-clock to UTC (see § Scheduling time model). preferences.min_lead_hours = minimum auto-booking lead time in hours, default 24 (FR-W03362 AC.13). preferences.first_day_of_week = the admin-panel weekly-hours grid's first day (0=Sun..6=Sat), default 1 (Monday) — display-ordering only, exposed via GET /api/v1/admin/clinic-settings (FR-XKH348). branding = {primary_color, accent_color: '#RRGGBB' | null, logo_url: absolute https URL | null}, no other key; validated on POST /api/v1/clinics and PUT .../config, served publicly by GET /api/v1/clinics/{slug}/profile (issue #18)
   is_active       BOOLEAN NOT NULL DEFAULT TRUE,
@@ -397,7 +397,7 @@ supply their own clinically-reviewed content.
   "algorithm_id": "symptom_demo_adult",
   "version": "2.1.0",
   "metadata": {
-    "name": {"ru": "ДЕМО: пример дерева решений", "kk": "ДЕМО: шешім ағашының мысалы"},
+    "name": {"ru": "ДЕМО: пример дерева решений", "en": "DEMO: a sample decision tree"},
     "category": "demo",
     "age_group": "adult",
     "estimated_time_minutes": 3
@@ -406,17 +406,17 @@ supply their own clinically-reviewed content.
   "nodes": {
     "q1": {
       "type": "question",
-      "text": {"ru": "ДЕМО, вопрос 1: признак A присутствует?", "kk": "ДЕМО, 1-сұрақ: A белгісі бар ма?"},
+      "text": {"ru": "ДЕМО, вопрос 1: признак A присутствует?", "en": "DEMO, question 1: is sign A present?"},
       "options": [
-        {"value": "yes", "label": {"ru": "Да", "kk": "Иә"}, "next": "demo_emergency"},
-        {"value": "no",  "label": {"ru": "Нет", "kk": "Жоқ"}, "next": "q2"}
+        {"value": "yes", "label": {"ru": "Да", "en": "Yes"}, "next": "demo_emergency"},
+        {"value": "no",  "label": {"ru": "Нет", "en": "No"}, "next": "q2"}
       ]
     },
     "demo_emergency": {
       "type": "conclusion",
       "urgency": "emergency",
-      "diagnosis": {"ru": "ДЕМО-исход: пример экстренного исхода", "kk": "ДЕМО-қорытынды: шұғыл қорытынды мысалы"},
-      "action": {"ru": "ДЕМО: пример экстренного действия", "kk": "ДЕМО: шұғыл әрекет мысалы"},
+      "diagnosis": {"ru": "ДЕМО-исход: пример экстренного исхода", "en": "DEMO outcome: a sample emergency outcome"},
+      "action": {"ru": "ДЕМО: пример экстренного действия", "en": "DEMO: a sample emergency action"},
       "specialist": null,
       "tests": [],
       "additional_tests": [],
@@ -428,7 +428,7 @@ supply their own clinically-reviewed content.
 }
 ```
 
-`text` and `diagnosis`/`action` are always objects keyed by ISO language code. Required keys per node = the clinic's `allowed_languages`. Tree-validation gate at ingestion time: every text-bearing field has every required language; missing language = reject. Adding a language to a clinic requires augmenting every enabled algorithm's text fields (or auto-falling-back to `default_language` with a `[needs translation]` marker — pick a policy in FR-i18n).
+`text` and `diagnosis`/`action` are always objects keyed by ISO language code. Required keys per node = the clinic's `allowed_languages`. Tree-validation gate at ingestion time: every text-bearing field has every required language; missing language = reject. A text missing in the session language is read in Russian, then in any language the field carries (`Languages.pick`, `core/.../model/Languages.kt`); every shipped algorithm carries both platform languages, so the fallback only reaches a tree ingested with fewer.
 
 ## 3. API / Interface Design
 
@@ -445,7 +445,7 @@ supply their own clinically-reviewed content.
 - `POST /api/v1/clinics/{slug}/patient-tokens` — issue a patient token in that clinic (FR-QS8646, issue #11); auth: the ingress shared secret. No body creates a new patient account; `{"account_id"}` issues another token for an account of the same clinic (unknown, or another clinic's → 404). → 201 `{account_id, token}`; the token is shown here and never again.
 - `POST /api/v1/patient-tokens/introspect` `{token}` — auth: the ingress shared secret. → `{active: true, clinic_slug, account_id}` for a live token, `{active: false}` for an unknown or revoked one. This is how a channel server takes the clinic from the token.
 - `POST /api/v1/patient-tokens/revoke` `{token}` — **no auth**: presenting the token is the proof of holding it, so the patient's own app signs out with it (issue #35). → 204 whether or not the token was live; a revoked token resolves to nothing from the next request on.
-- `POST /api/v1/clinics/{slug}/patient-sign-in` — patient sign-in for an on-device client (FR-TT7WZ2, issue #35); **no auth**. Body `{email, language?}` or `{channel: "telegram", language?}`. → 202 `{request_id, expires_in}`, plus `telegram_link` for Telegram. `request_id` is a secret the client keeps and polls with; the sign-in lives `PatientSignInService.DEFAULT_TTL`, and the email states that life from it. Email: a magic link `{PUBLIC_BASE_URL}/api/v1/patient-sign-in-link?t=<link secret>` is mailed over SMTP off the request, worded in `language` when the clinic allows it, else its default, and every address gets the same 202. The email and the link's page are the one text `core` itself presents, since no frontend renders them; their words are a resource (`core/src/main/resources/mail/sign-in-texts.json`, ru, kk and en), not Kotlin literals. Telegram: `telegram_link` is `https://t.me/<config.telegram_bot>?start=signin_<link secret>`, which the client opens. 400 `invalid_body` / `invalid_email`; 404 `not_found` for an unknown or disabled clinic; 503 `email_sign_in_unavailable` where the deployment sends no email (`SMTP_*` and `PUBLIC_BASE_URL`, which are set together or not at all, unset); 409 `telegram_sign_in_unavailable` where the clinic has no `config.telegram_bot`.
+- `POST /api/v1/clinics/{slug}/patient-sign-in` — patient sign-in for an on-device client (FR-TT7WZ2, issue #35); **no auth**. Body `{email, language?}` or `{channel: "telegram", language?}`. → 202 `{request_id, expires_in}`, plus `telegram_link` for Telegram. `request_id` is a secret the client keeps and polls with; the sign-in lives `PatientSignInService.DEFAULT_TTL`, and the email states that life from it. Email: a magic link `{PUBLIC_BASE_URL}/api/v1/patient-sign-in-link?t=<link secret>` is mailed over SMTP off the request, worded in `language` when the clinic allows it, else its default, and every address gets the same 202. The email and the link's page are the one text `core` itself presents, since no frontend renders them; their words are a resource (`core/src/main/resources/mail/sign-in-texts.json`, ru and en), not Kotlin literals. Telegram: `telegram_link` is `https://t.me/<config.telegram_bot>?start=signin_<link secret>`, which the client opens. 400 `invalid_body` / `invalid_email`; 404 `not_found` for an unknown or disabled clinic; 503 `email_sign_in_unavailable` where the deployment sends no email (`SMTP_*` and `PUBLIC_BASE_URL`, which are set together or not at all, unset); 409 `telegram_sign_in_unavailable` where the clinic has no `config.telegram_bot`.
 - `POST /api/v1/patient-sign-in/poll` `{request_id}` — **no auth**. The request id is a secret, so it travels in the body and never in a URL, which access logs keep. → 200 `{status: "pending"}` until the person approves, then 201 `{account_id, token}` exactly once, on the account the person's patient already holds at the clinic or a new one (`PatientAccountRepo.accountFor`). An unknown, expired, cancelled or already redeemed request → the same 410 `sign_in_gone`. The token is minted at this poll and stored nowhere but as its hash.
 - `GET /api/v1/patient-sign-in-link?t=…` — the page an emailed link opens: one button, which posts back to the same address; only that `POST` approves, because mail scanners open links before delivery. An unknown, expired or used link gets the same "link expired" page and no button.
 - The sign-in surface is rate limited in memory (`SlidingWindowRateLimiter`): starts at 20 per client per 10 minutes and 1 per email address per minute, polls and link pages at 120 per client per minute; past a limit → 429 `rate_limited` with `Retry-After`. The client is the peer address, or `X-Real-IP` when the peer is one of `TRUSTED_PROXIES` (host names or addresses; the compose file names the admin panel's nginx), so a caller reaching `core` directly cannot name another client. Every secret is 256 random bits stored as its SHA-256 (`patient_sign_ins`, § 2.1 migration 16), so an unknown and a spent secret cost the same single indexed read and get the same answer.
@@ -609,12 +609,12 @@ Not in M2 — booking is internal (§ 3.4). The HL7v2 wire profiles (SIU^S12 boo
 
 ### 4.3 i18n Catalog (frontend-owned — FR-VWRNDR)
 
-- **Each frontend owns its own catalog; `core` holds zero presentation strings and zero localization keys.** There are two frontends: `messaging` (bot view layer) and `admin-panel` (the FR-XKH348 SPA); the patient app (FR-TT7WZ2, planned) is a third, with its own RU + KK catalogue held to parity the same way. Both built ones consume `core`'s semantic DTOs and localize chrome themselves. The bot catalog lives 100% in `messaging`; The former core `MessageCatalog` and the interim messaging `OutgoingMessageCatalog` (W03362 Variant A) are **unified into one** `messaging/i18n/MessageCatalog`.
+- **Each frontend owns its own catalog; `core` holds zero presentation strings and zero localization keys.** There are two frontends: `messaging` (bot view layer) and `admin-panel` (the FR-XKH348 SPA); the patient app (FR-TT7WZ2, planned) is a third, with its own RU + EN catalogue held to parity the same way. Both built ones consume `core`'s semantic DTOs and localize chrome themselves. The bot catalog lives 100% in `messaging`; The former core `MessageCatalog` and the interim messaging `OutgoingMessageCatalog` (W03362 Variant A) are **unified into one** `messaging/i18n/MessageCatalog`.
 - One YAML file per language under `messaging/src/main/resources/i18n/<lang>.yaml`, loaded at startup into an immutable `Map<String, Map<String, String>>` keyed by `lang → string_key → text`. It is **one disjoint key set** spanning both paths: ingress chrome + reminder/feedback/booking-outgoing. `MessageCatalog.get(key, lang, params?)` interpolates `{name}` placeholders; missing key → returns the key as a visible marker.
 - All chrome lookups happen in `messaging` (`IngressRenderer` for the ingress path, `BotInternalOutgoingRoutes` for the reminder/feedback path). **Urgency icons + datetime formatting are view artifacts**, also owned here (`SlotFormatter`).
-- **Algorithm-tree text is the exception**: it is `core`-owned domain data, localized **by `core`** to the session language (`localize()` + `allowed_languages` fallback) and shipped as concrete strings; `messaging` displays it verbatim and never looks tree text up in its catalog.
-- Guard tests: `core`'s `CoreHasNoChromeTest` asserts zero catalog usage / no i18n bundles / no localization-key constants / no chrome glyphs; `core`'s `NoHardcodedLiteralsTest` sweeps for hardcoded Cyrillic chrome literals; `messaging`'s `BundleParityTest` (ru↔kk over the full catalog) + `OutcomeKeyCoverageTest` (every outcome variant + every `ReminderKind` → a backed key) guard the relocated catalog.
-- **`admin-panel` SPA (FR-XKH348)** owns its own RU + KK catalog in `admin-panel/src/i18n/` (a flat key→string map, `ru` typed as the source key set so the compiler rejects drift). Its `i18n parity` Vitest spec mirrors `messaging`'s `BundleParityTest`. Semantic codes (urgency / clinic-action / specialist) are localized via `tCode(prefix, code)` with raw-code fallback for open-ended algorithm-authored specialist codes; algorithm/LLM text from the API is rendered verbatim.
+- **Algorithm-tree text is the exception**: it is `core`-owned domain data, localized **by `core`** to the session language (`Languages.pick`: the session language, then Russian, then any text) and shipped as concrete strings; `messaging` displays it verbatim and never looks tree text up in its catalog.
+- Guard tests: `core`'s `CoreHasNoChromeTest` asserts zero catalog usage / no i18n bundles / no localization-key constants / no chrome glyphs; `core`'s `NoHardcodedLiteralsTest` sweeps for hardcoded Cyrillic chrome literals; `messaging`'s `BundleParityTest` (ru↔en over the full catalog) + `OutcomeKeyCoverageTest` (every outcome variant + every `ReminderKind` → a backed key) guard the relocated catalog.
+- **`admin-panel` SPA (FR-XKH348)** owns its own RU + EN catalog in `admin-panel/src/i18n/` (a flat key→string map, `ru` typed as the source key set so the compiler rejects drift). Its `i18n parity` Vitest spec mirrors `messaging`'s `BundleParityTest`. Semantic codes (urgency / clinic-action / specialist) are localized via `tCode(prefix, code)` with raw-code fallback for open-ended algorithm-authored specialist codes; algorithm/LLM text from the API is rendered verbatim.
 
 ### 4.4 Multi-tenancy enforcement
 
@@ -669,7 +669,7 @@ See `specs/testing-spec.md`.
 - **Patient sign-in and token-only ingress (FR-TT7WZ2, issue #35)** — a public patient sign-in endpoint is a second public credential surface beside `/admin/login`, and a `PATIENT_ACCOUNT` turn accepted on a bearer token alone makes a leaked token enough to act as that patient at that clinic. Risk: brute force and identity enumeration at sign-in; token theft from a device. Mitigation: the same constant-time comparison and identical refusal shape as `/admin/login`, plus rate limiting at sign-in; tokens kept only in platform secure storage (AC-TT7WZ2.7) and revoked on sign-out; every turn still checked against the token's clinic and account (§ 3.2). Severity: medium until #35's rate limiting lands.
 - **First frontend toolchain** — `admin-panel/` introduces Node/Vite into a pure-Kotlin repo. Risk: CI/build drift. Mitigation: toolchain isolated under `admin-panel/`; its Vitest suite joins `./gradlew test`, and so the gate, through an `Exec` task named `test` (see the build-integration ADR row). Severity: low.
 - **Triage results leave the deployment on the MCP channel (FR-QS8646)** — tool results carry the conclusion, urgency, specialist and bookings to the provider of the patient's own AI assistant, which processes them wherever it runs. This is a second path, beside the OpenAI prompts above, on which health-related data leaves a KZ- or RU-resident deployment. The patient chooses the assistant and authorizes it for the clinic, but NFR-2's residency does not hold for that copy. Track with the data-residency risk before the channel is offered to patients.
-- **Algorithm-tree authoring overhead** — Multilingual trees are hand-authored JSON. 26 general + 11 male-specific trees from the legacy Firebase data need RU→KK translation. **M2 only ports ≥3 trees** (to be picked in `specs/plan/M2.md`); the rest land in M3 with the WhatsApp launch.
+- **Algorithm-tree authoring overhead** — Multilingual trees are hand-authored JSON. 26 general + 11 male-specific trees from the legacy Firebase data need RU→EN translation. **M2 only ports ≥3 trees** (to be picked in `specs/plan/M2.md`); the rest land in M3 with the WhatsApp launch.
 - **Multi-tenancy by convention, not by row-level security** — every repo function takes `clinic_id` explicitly; no DB-level enforcement. Risk: a future developer adds a repo function that omits the param. Mitigation: integration test sweeps every route with a cross-clinic call and asserts 403.
 - **Reminder scheduler in-process** — works for M2 pilot volume (1–2 clinics). Risk: a long-running poll blocks request-serving Netty threads. Mitigation: scheduler runs on its own dispatcher (`Dispatchers.IO`); migrate to a separate process when measured contention demands.
 - **Data residency vs OpenAI** — see first bullet. The architecture chosen here (port-abstracted LLM) doesn't preclude a Llama-self-hosted swap, but the M2 OpenAI default is a deployment-time risk for any KZ-residency deployment.
@@ -689,7 +689,7 @@ See `specs/testing-spec.md`.
 | JSON lib | Jackson, Gson, kotlinx-serialization | **kotlinx-serialization** | Idiomatic Kotlin; compile-time type safety. |
 | LLM provider | direct OpenAI, direct Claude, port + default | **Port + OpenAI default** | Spec §14.5.2 keeps the door open for swap to Claude/Llama. Port shape locks the contract. |
 | LLM safety | trust LLM output, validate against expert algorithm | **Validate every output** | The LLM is auxiliary (requirements.md § 2.3). Hallucinated option picks are rejected. |
-| Algorithm tree i18n | sibling `text_ru`/`text_kk`, nested `text: {ru,kk}`, separate translation files | **Nested object on text** | Scales to N languages; one tree file per version; lookup is `text[lang]`. |
+| Algorithm tree i18n | sibling `text_ru`/`text_en`, nested `text: {ru,en}`, separate translation files | **Nested object on text** | Scales to N languages; one tree file per version; lookup is `text[lang]`. |
 | Care-provider abstraction | extend `ClinicAdapter`, capability-flagged source, composition of providers | **Composition of capability providers** (`MedicalDataSource`) | A source binds an independent provider per capability, so HL7 (no directory) + REST CRM (directory) + internal coexist without `NotImplemented` stubs. |
 | Booking ownership (M2) | delegate to HIS (HL7/operator), symptree as scheduler of record | **symptree as scheduler of record (internal source)** | Removes the 6–12-month HIS integration from the pilot critical path; HL7/CRM sources additive later. |
 | Slot allocation (M2) | first-available, round-robin, least-busy | **first-available only** | MVP; `round_robin`/`least_busy` deferred to FR-2VQ7CA (M3) behind the `SlotStrategy` seam. |
@@ -702,7 +702,7 @@ See `specs/testing-spec.md`.
 | Clinic-user token | opaque DB session, signed JWT (auth0 java-jwt), hand-rolled HS256 | **Hand-rolled HS256 bearer (FR-MG7TSR)** | Stateless, no session table; `clinic_id` is a claim, never read from the request path. A JWT-shaped token (`base64url(header).base64url(claims).base64url(HMAC-SHA256)`) over a kotlinx-serialized claims payload via `javax.crypto.Mac` — no JWT library, so no transitive Jackson pulled into the shadowJar against the project's kotlinx-only JSON stance. Constant-time signature compare; secret + TTL from `CoreConfig` (`ADMIN_TOKEN_SECRET` / `ADMIN_TOKEN_TTL_MINUTES`). |
 | MCP gateway language and toolchain (FR-QS8646) | Kotlin MCP SDK in a third JVM module, Go with the official SDK | **Go, on `modelcontextprotocol/go-sdk`, integrated through Gradle `Exec` tasks** | Owner decision, recorded under issue #10. The gateway shares no code with `core` (HTTP only, DTOs mirrored by hand and held by the golden fixtures), so its language is free of the JVM modules. Go is the project's third toolchain after Kotlin and Node, and it is integrated the way Node is: a `base`-plugin Gradle module `mcp-gateway`, excluded from the Kotlin/detekt/dep-analysis plugins, drives the Go checks AC-QS8646.10 names as `Exec` tasks. `./gradlew detekt test` does not run `check`, so each of those tasks is registered under, or made a dependency of, a task that command runs (the admin panel's Vitest task is named `test` for the same reason). That keeps `./gradlew detekt test` the single gate. Requires the Go toolchain and its linter on the build host. |
 | MCP gateway shape (FR-QS8646) | MCP endpoint inside `core`, gateway with its own store, gateway as a client of the ingress endpoint | **A client of the ingress endpoint that never reads Postgres** | Same decoupling as `messaging` and the admin panel: the walk, consent, identity and booking stay in `core`, and the gateway only translates MCP tool calls into ingress calls and semantic outcomes into tool results. Clinic scoping and the two credentials are AC-QS8646.2 and AC-QS8646.7: the gateway holds the deployment's existing ingress secret server-side and takes the clinic from the patient token. A gate check fails if the Go module imports a database driver, so the rule is enforced rather than agreed. |
-| Patient app codebase (FR-TT7WZ2) | native per platform (Kotlin/Android + Swift/iOS + a web SPA), Flutter, React Native, Kotlin Multiplatform | **Kotlin Multiplatform, one shared module under `mobile-app/`** | Owner decision, recorded under issue #17. The app's logic below the UI (the ingress client, the DTOs mirrored from the wire contract, session state, the RU + KK catalogue, slot formatting) is written once in `commonMain` for Android, iOS and the web, in the project's own language. It shares no code with `core` or `messaging`: HTTP only, the DTOs mirrored by hand and held by the golden fixtures, as every other client. Like `admin-panel`, it joins the gate through tasks `./gradlew detekt test` runs. Requires the Android SDK on the build host, and Xcode for the iOS targets. |
+| Patient app codebase (FR-TT7WZ2) | native per platform (Kotlin/Android + Swift/iOS + a web SPA), Flutter, React Native, Kotlin Multiplatform | **Kotlin Multiplatform, one shared module under `mobile-app/`** | Owner decision, recorded under issue #17. The app's logic below the UI (the ingress client, the DTOs mirrored from the wire contract, session state, the RU + EN catalogue, slot formatting) is written once in `commonMain` for Android, iOS and the web, in the project's own language. It shares no code with `core` or `messaging`: HTTP only, the DTOs mirrored by hand and held by the golden fixtures, as every other client. Like `admin-panel`, it joins the gate through tasks `./gradlew detekt test` runs. Requires the Android SDK on the build host, and Xcode for the iOS targets. |
 | Patient app UI (FR-TT7WZ2) | native UI per platform over the shared module, Compose Multiplatform | **Compose Multiplatform** | Owner decision, recorded under issue #17. One UI codebase for the three targets, so every ingress outcome has one screen (AC-TT7WZ2.1) rather than three to keep in step, and the emergency conclusion is built once. The cost is a less native look on iOS. |
 | Patient app authentication (FR-TT7WZ2) | ship the ingress secret in the app, an app backend holding the secret as the MCP gateway does, token-only `PATIENT_ACCOUNT` ingress | **Token-only `PATIENT_ACCOUNT` ingress, with a patient sign-in endpoint in `core`** | Owner decision, 2026-12-10, issue #35. The app runs on the patient's device, so a secret in a build is a secret anyone can extract, and a fourth deployable only to hold it adds a hop for no isolation `core` does not already give: `core` checks the patient token against the clinic and the account on every turn (§ 3.2). So `core` accepts a `PATIENT_ACCOUNT` turn on the token alone, issues the token once the person shows they control an identity (issue #34), and keeps requiring the ingress secret for every other platform. How they show it (owner decision, 2026-12-15): sign-in must be easy, so it is a magic link by email, or a tap on a deep link to the clinic's Telegram bot, which signs in at once; no code is typed (§ 3.1, § 3.2). The emailed link approves only on a button press, because mail scanners open links before delivery. |
 | HL7v2 surface (M3) | full lifecycle, minimum viable, defer | **Deferred to M3** | Booking is internal in M2; SIU^S12 + ADT^A04 + ACK land with `Hl7v2Provider`. Plain MLLP rejected per § 2.5. |

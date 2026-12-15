@@ -67,8 +67,8 @@ class PublicClinicRoutesTest {
             repo,
             slug = "clinic-alpha",
             name = "Alpha Clinic",
-            defaultLanguage = "kk",
-            allowedLanguages = listOf("ru", "kk"),
+            defaultLanguage = "en",
+            allowedLanguages = listOf("ru", "en"),
             config = brandedConfig,
         )
 
@@ -83,8 +83,8 @@ class PublicClinicRoutesTest {
                 put("accent_color", JsonPrimitive("#F2A900"))
                 put("logo_url", JsonPrimitive("https://cdn.example.com/alpha/logo.png"))
             })
-            put("default_language", JsonPrimitive("kk"))
-            put("allowed_languages", JsonArray(listOf(JsonPrimitive("ru"), JsonPrimitive("kk"))))
+            put("default_language", JsonPrimitive("en"))
+            put("allowed_languages", JsonArray(listOf(JsonPrimitive("ru"), JsonPrimitive("en"))))
             put("timezone", JsonPrimitive("Asia/Almaty"))
             put("telegram_bot", JsonPrimitive("alpha_clinic_bot"))
         }

@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "ДЕМО: пример дерева решений (не медицинская рекомендация)",
-      "kk": "ДЕМО: шешім ағашының мысалы (медициналық кеңес емес)"
+      "en": "DEMO: sample decision tree (not medical advice)"
     },
     "category": "demo",
     "age_group": "adult",
@@ -16,99 +16,99 @@
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 1: признак A присутствует?",
-        "kk": "ДЕМО, 1-сұрақ: A белгісі бар ма?"
+        "en": "DEMO, question 1: is sign A present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_emergency" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_2" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_emergency" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_2" }
       ]
     },
     "q_demo_2": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 2: признак B присутствует?",
-        "kk": "ДЕМО, 2-сұрақ: B белгісі бар ма?"
+        "en": "DEMO, question 2: is sign B present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_3" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_3" }
       ]
     },
     "q_demo_3": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 3: признак C присутствует?",
-        "kk": "ДЕМО, 3-сұрақ: C белгісі бар ма?"
+        "en": "DEMO, question 3: is sign C present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_4" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_4" }
       ]
     },
     "q_demo_4": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 4: признак D присутствует?",
-        "kk": "ДЕМО, 4-сұрақ: D белгісі бар ма?"
+        "en": "DEMO, question 4: is sign D present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_routine" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_5" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_routine" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_5" }
       ]
     },
     "q_demo_5": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 5: признак E присутствует?",
-        "kk": "ДЕМО, 5-сұрақ: E белгісі бар ма?"
+        "en": "DEMO, question 5: is sign E present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_routine" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_6" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_routine" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_6" }
       ]
     },
     "q_demo_6": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 6: признак F присутствует?",
-        "kk": "ДЕМО, 6-сұрақ: F белгісі бар ма?"
+        "en": "DEMO, question 6: is sign F present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_pharmacy" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_7" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_pharmacy" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_7" }
       ]
     },
     "q_demo_7": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 7: признак G присутствует?",
-        "kk": "ДЕМО, 7-сұрақ: G белгісі бар ма?"
+        "en": "DEMO, question 7: is sign G present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_pharmacy" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_8" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_pharmacy" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_8" }
       ]
     },
     "q_demo_8": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 8: признак H присутствует?",
-        "kk": "ДЕМО, 8-сұрақ: H белгісі бар ма?"
+        "en": "DEMO, question 8: is sign H present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_routine" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "q_demo_9" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_routine" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "q_demo_9" }
       ]
     },
     "q_demo_9": {
       "type": "question",
       "text": {
         "ru": "ДЕМО, вопрос 9: признак I присутствует?",
-        "kk": "ДЕМО, 9-сұрақ: I белгісі бар ма?"
+        "en": "DEMO, question 9: is sign I present?"
       },
       "options": [
-        { "value": "yes", "label": { "ru": "Да", "kk": "Иә" }, "next": "conclusion_demo_urgent" },
-        { "value": "no", "label": { "ru": "Нет", "kk": "Жоқ" }, "next": "conclusion_demo_self_care" }
+        { "value": "yes", "label": { "ru": "Да", "en": "Yes" }, "next": "conclusion_demo_urgent" },
+        { "value": "no", "label": { "ru": "Нет", "en": "No" }, "next": "conclusion_demo_self_care" }
       ]
     },
     "conclusion_demo_emergency": {
@@ -116,11 +116,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "ДЕМО-исход 1: пример экстренного исхода. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 1: шұғыл қорытынды мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 1: sample emergency outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия для экстренного исхода — запись в клинику не предлагается.",
-        "kk": "ДЕМО: шұғыл қорытынды үшін әрекет мысалы — клиникаға жазылу ұсынылмайды."
+        "en": "DEMO: sample action for an emergency outcome — no clinic booking is offered."
       },
       "specialist": null,
       "tests": [],
@@ -134,11 +134,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "ДЕМО-исход 2: пример срочного исхода с анализами. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 2: талдаулары бар шұғыл қорытынды мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 2: sample urgent outcome with tests. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — предлагается запись к специалисту.",
-        "kk": "ДЕМО: әрекет мысалы — маманға жазылу ұсынылады."
+        "en": "DEMO: sample action — a specialist booking is offered."
       },
       "specialist": "neurologist",
       "tests": ["demo_test_a", "demo_test_b"],
@@ -146,11 +146,11 @@
       "preparation": {
         "demo_test_a": {
           "ru": "ДЕМО: пример подготовки к анализу A.",
-          "kk": "ДЕМО: A талдауына дайындық мысалы."
+          "en": "DEMO: sample preparation for test A."
         },
         "demo_test_b": {
           "ru": "ДЕМО: пример подготовки к анализу B.",
-          "kk": "ДЕМО: B талдауына дайындық мысалы."
+          "en": "DEMO: sample preparation for test B."
         }
       },
       "clinic_action": "book_appointment",
@@ -161,11 +161,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "ДЕМО-исход 3: пример планового исхода. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 3: жоспарлы қорытынды мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 3: sample routine outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — предлагается плановая запись.",
-        "kk": "ДЕМО: әрекет мысалы — жоспарлы жазылу ұсынылады."
+        "en": "DEMO: sample action — a routine booking is offered."
       },
       "specialist": "therapist",
       "tests": [],
@@ -179,11 +179,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "ДЕМО-исход 4: пример исхода с направлением в аптеку. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 4: дәріханаға жіберу мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 4: sample outcome referring to a pharmacy. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — запись не нужна.",
-        "kk": "ДЕМО: әрекет мысалы — жазылу қажет емес."
+        "en": "DEMO: sample action — no booking needed."
       },
       "specialist": null,
       "tests": [],
@@ -197,11 +197,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "ДЕМО-исход 5: пример исхода самопомощи. Это не медицинская рекомендация.",
-        "kk": "ДЕМО-қорытынды 5: өзіне-өзі көмек көрсету мысалы. Бұл медициналық кеңес емес."
+        "en": "DEMO outcome 5: sample self-care outcome. This is not medical advice."
       },
       "action": {
         "ru": "ДЕМО: пример действия — наблюдение без записи.",
-        "kk": "ДЕМО: әрекет мысалы — жазылусыз бақылау."
+        "en": "DEMO: sample action — watch and wait, no booking."
       },
       "specialist": null,
       "tests": [],

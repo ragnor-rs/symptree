@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Боль в животе",
-      "kk": "Іш ауруы"
+      "en": "Abdominal pain"
     },
     "category": "abdomen",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Есть ли что-то из этого: сильная постоянная боль, твёрдый как доска живот, рвота с кровью, чёрный стул, обморок?",
-        "kk": "Мыналардың бірі бар ма: қатты тұрақты ауырсыну, тақтайдай қатты іш, қанмен құсу, қара нәжіс, талып қалу?"
+        "en": "Do you have any of these: severe constant pain, a board-hard abdomen, vomiting blood, black stools, fainting?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_append"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Боль началась около пупка и сместилась вправо вниз, усиливается при ходьбе, есть температура или тошнота?",
-        "kk": "Ауырсыну кіндік маңынан басталып, оң жақ төменге ауысты ма, жүргенде күшейе ме, қызба не жүрек айнуы бар ма?"
+        "en": "Did the pain start around the navel and move to the lower right, does it get worse when walking, do you have a fever or nausea?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_append"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_where"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Где болит больше всего?",
-        "kk": "Ең көп қай жері ауырады?"
+        "en": "Where does it hurt most?"
       },
       "options": [
         {
           "value": "ruq",
           "label": {
             "ru": "Справа под рёбрами",
-            "kk": "Оң жақ қабырға астында"
+            "en": "On the right, under the ribs"
           },
           "next": "q_fat"
         },
@@ -81,7 +81,7 @@
           "value": "epi",
           "label": {
             "ru": "Вверху живота, «под ложечкой»",
-            "kk": "Іштің жоғарғы жағында, «төс астында»"
+            "en": "Upper abdomen, \"in the pit of the stomach\""
           },
           "next": "c_gastritis"
         },
@@ -89,7 +89,7 @@
           "value": "diffuse",
           "label": {
             "ru": "По всему животу / внизу",
-            "kk": "Бүкіл ішім / төменгі жағы"
+            "en": "All over / lower abdomen"
           },
           "next": "q_diarrhea"
         }
@@ -99,14 +99,14 @@
       "type": "question",
       "text": {
         "ru": "Боль появляется после жирной или жареной пищи, может отдавать в правую лопатку?",
-        "kk": "Ауырсыну майлы не қуырылған тағамнан кейін пайда болып, оң жауырынға тарай ма?"
+        "en": "Does the pain come on after fatty or fried food, and may it spread to the right shoulder blade?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_gallbladder"
         },
@@ -114,7 +114,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_gastritis"
         }
@@ -124,14 +124,14 @@
       "type": "question",
       "text": {
         "ru": "Есть понос или рвота меньше 3 дней, без крови?",
-        "kk": "3 күннен аз уақыт қансыз іш өту немесе құсу бар ма?"
+        "en": "Have you had diarrhoea or vomiting for less than 3 days, without blood?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_gastroenteritis"
         },
@@ -139,7 +139,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_ibs"
         }
@@ -150,11 +150,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть кровотечение, прободение язвы или другое состояние, требующее срочной операции.",
-        "kk": "Бұл қан кету, жараның тесілуі немесе шұғыл операцияны қажет ететін басқа жағдай болуы мүмкін."
+        "en": "This may be bleeding, a perforated ulcer or another condition that needs urgent surgery."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -168,11 +168,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Признаки похожи на аппендицит.",
-        "kk": "Белгілер соқыр ішек қабынуына ұқсайды."
+        "en": "The signs look like appendicitis."
       },
       "action": {
         "ru": "Вызовите скорую (103) или езжайте в приёмный покой хирургии. Не ешьте, не пейте и не принимайте обезболивающие — это смазывает картину.",
-        "kk": "Жедел жәрдем шақырыңыз (103) немесе хирургияның қабылдау бөліміне барыңыз. Тамақ ішпеңіз, су ішпеңіз, ауырсынуды басатын дәрі қабылдамаңыз."
+        "en": "Call an ambulance (103) or go to a surgical emergency department. Do not eat, drink or take painkillers — they can mask the symptoms."
       },
       "specialist": null,
       "tests": [],
@@ -186,11 +186,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Похоже на желчную колику (камни в желчном пузыре).",
-        "kk": "Өт шаншуына (өт қабындағы тас) ұқсайды."
+        "en": "Looks like biliary colic (gallstones)."
       },
       "action": {
         "ru": "Запишитесь к хирургу в ближайшие дни, соблюдайте диету без жирного. Если поднялась температура, появилась желтизна кожи или боль не проходит дольше 5 часов — звоните 103.",
-        "kk": "Жақын күндері хирургке жазылыңыз, майсыз диета ұстаңыз. Қызу көтерілсе, тері сарғайса немесе ауырсыну 5 сағаттан ұзақ басылмаса — 103-ке қоңырау шалыңыз."
+        "en": "Book a visit with a surgeon in the next few days and avoid fatty food. If you develop a fever, yellowing of the skin, or the pain lasts longer than 5 hours — call 103."
       },
       "specialist": "surgeon",
       "tests": [
@@ -201,11 +201,11 @@
       "preparation": {
         "УЗИ органов брюшной полости": {
           "ru": "Натощак: не есть 6–8 часов. За 2 дня исключите газированные напитки, капусту и бобовые.",
-          "kk": "Аш қарынға: 6–8 сағат тамақ ішпеңіз. 2 күн бұрын газдалған сусын, қырыққабат пен бұршақ тұқымдастарды жемеңіз."
+          "en": "Fasting: no food for 6–8 hours. For 2 days before, avoid fizzy drinks, cabbage and beans."
         },
         "Биохимия крови": {
           "ru": "Сдаётся натощак: последний приём пищи за 8–12 часов, воду пить можно.",
-          "kk": "Аш қарынға тапсырылады: соңғы тамақ 8–12 сағат бұрын, су ішуге болады."
+          "en": "Taken fasting: last meal 8–12 hours before; you may drink water."
         }
       },
       "clinic_action": "book_appointment",
@@ -216,11 +216,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Похоже на гастрит или язву желудка.",
-        "kk": "Гастритке немесе асқазан жарасына ұқсайды."
+        "en": "Looks like gastritis or a stomach ulcer."
       },
       "action": {
         "ru": "Запишитесь к гастроэнтерологу. До приёма избегайте острого, алкоголя и ибупрофена/аспирина.",
-        "kk": "Гастроэнтерологқа жазылыңыз. Қабылдауға дейін ащы тағамнан, алкогольден және ибупрофен/аспириннен аулақ болыңыз."
+        "en": "Book a visit with a gastroenterologist. Until then, avoid spicy food, alcohol and ibuprofen/aspirin."
       },
       "specialist": "gastroenterologist",
       "tests": [
@@ -231,7 +231,7 @@
       "preparation": {
         "Дыхательный тест на Helicobacter pylori": {
           "ru": "Натощак; за 2 недели прекратите приём антибиотиков и препаратов от изжоги (по согласованию с врачом).",
-          "kk": "Аш қарынға; 2 апта бұрын антибиотик пен қыжылға қарсы дәрілерді тоқтатыңыз (дәрігермен келісіп)."
+          "en": "Fasting; stop antibiotics and heartburn medicines 2 weeks before (after checking with your doctor)."
         }
       },
       "clinic_action": "book_appointment",
@@ -242,11 +242,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на кишечную инфекцию или пищевое отравление.",
-        "kk": "Ішек инфекциясына немесе тамақтан улануға ұқсайды."
+        "en": "Looks like a stomach bug or food poisoning."
       },
       "action": {
         "ru": "Пейте часто и понемногу: вода, регидратационный раствор из аптеки. Если не можете пить, моча тёмная и редкая, появилась кровь в стуле или симптомы дольше 3 дней — обратитесь к врачу.",
-        "kk": "Жиі әрі аздап ішіңіз: су, дәріханадан регидратациялық ерітінді. Іше алмасаңыз, зәр қою әрі сирек болса, нәжісте қан пайда болса немесе белгілер 3 күннен ұзақ болса — дәрігерге барыңыз."
+        "en": "Drink small amounts often: water, or an oral rehydration solution from the pharmacy. If you cannot keep fluids down, your urine is dark and scant, there is blood in your stool, or symptoms last more than 3 days — see a doctor."
       },
       "specialist": null,
       "tests": [],
@@ -260,11 +260,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Повторяющаяся боль, вздутие или изменение стула требуют обследования кишечника.",
-        "kk": "Қайталанатын ауырсыну, іш кебуі немесе нәжістің өзгеруі ішекті тексеруді қажет етеді."
+        "en": "Recurring pain, bloating or changes in bowel habit need a bowel check-up."
       },
       "action": {
         "ru": "Запишитесь к гастроэнтерологу. Записывайте, после какой еды становится хуже.",
-        "kk": "Гастроэнтерологқа жазылыңыз. Қандай тағамнан кейін нашарлайтынын жазып отырыңыз."
+        "en": "Book a visit with a gastroenterologist. Note down which foods make it worse."
       },
       "specialist": "gastroenterologist",
       "tests": [

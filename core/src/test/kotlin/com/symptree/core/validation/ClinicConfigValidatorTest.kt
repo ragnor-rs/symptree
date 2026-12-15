@@ -15,7 +15,7 @@ class ClinicConfigValidatorTest {
         slug: String = "clinic-alpha",
         name: String = "Alpha Clinic",
         defaultLanguage: String = "ru",
-        allowedLanguages: List<String> = listOf("ru", "kk"),
+        allowedLanguages: List<String> = listOf("ru", "en"),
         config: JsonObject = JsonObject(emptyMap()),
     ) = CreateClinicRequest(
         slug = slug,
@@ -32,8 +32,8 @@ class ClinicConfigValidatorTest {
     }
 
     @Test
-    fun `valid request with kk default and ru kk allowed passes`() {
-        val r = req(defaultLanguage = "kk", allowedLanguages = listOf("ru", "kk"))
+    fun `valid request with en default and ru en allowed passes`() {
+        val r = req(defaultLanguage = "en", allowedLanguages = listOf("ru", "en"))
         assertEquals(ValidationResult.Ok, ClinicConfigValidator.validate(r))
     }
 
@@ -90,7 +90,7 @@ class ClinicConfigValidatorTest {
 
     @Test
     fun `default language must be in allowed languages`() {
-        val r = req(defaultLanguage = "tr", allowedLanguages = listOf("ru", "kk"))
+        val r = req(defaultLanguage = "ru", allowedLanguages = listOf("en"))
         val result = ClinicConfigValidator.validate(r)
         assertTrue(result is ValidationResult.Invalid)
         assertTrue(result.errors.any { it.contains("default_language", ignoreCase = true) })
@@ -127,11 +127,21 @@ class ClinicConfigValidatorTest {
     }
 
     @Test
-    fun `all six supported language codes are accepted`() {
-        for (code in listOf("ru", "kk", "tr", "uz", "kg", "ka")) {
+    fun `ru and en are the supported language codes`() {
+        for (code in listOf("ru", "en")) {
             val r = req(defaultLanguage = code, allowedLanguages = listOf(code))
             assertEquals(ValidationResult.Ok, ClinicConfigValidator.validate(r),
                 "language code $code should be accepted")
+        }
+    }
+
+    @Test
+    fun `a language other than ru and en is rejected, kk included`() {
+        for (code in listOf("kk", "tr", "uz", "kg", "ka")) {
+            val asDefault = ClinicConfigValidator.validate(req(defaultLanguage = code, allowedLanguages = listOf("ru", code)))
+            assertTrue(asDefault is ValidationResult.Invalid, "language code $code must be rejected")
+            val asAllowed = ClinicConfigValidator.validate(req(defaultLanguage = "ru", allowedLanguages = listOf("ru", code)))
+            assertTrue(asAllowed is ValidationResult.Invalid, "allowed language $code must be rejected")
         }
     }
 

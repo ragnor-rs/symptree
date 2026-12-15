@@ -5,14 +5,14 @@ import type { StringKey } from '../i18n/strings'
 export function formatInstant(iso: string, lang: Lang): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : 'ru-RU', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'ru-RU', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date)
 }
 
 // Server error codes that have a dedicated localized message; everything else
-// renders as the generic error. Keys exist in both ru + kk catalogs.
+// renders as the generic error. Keys exist in both ru + en catalogs.
 const ERROR_KEYS: Record<string, StringKey> = {
   forbidden: 'error.forbidden',
   not_cancellable: 'error.not_cancellable',

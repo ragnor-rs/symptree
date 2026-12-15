@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Боль в горле",
-      "kk": "Тамақ ауруы"
+      "en": "Sore throat"
     },
     "category": "throat",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Трудно дышать, не можете проглотить даже слюну, не открывается рот или изменился голос «как с горячей картошкой»?",
-        "kk": "Тыныс алу қиын ба, тіпті сілекейді жұта алмайсыз ба, аузыңыз ашылмай ма немесе дауысыңыз өзгерді ме?"
+        "en": "Is it hard to breathe, can you not swallow even your saliva, can you not open your mouth, or does your voice sound muffled, \"like a hot potato\"?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_tonsil"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Температура выше 38,5 °C и белый налёт на миндалинах, при этом кашля почти нет?",
-        "kk": "Дене қызуы 38,5 °C-тан жоғары және бадамша безде ақ қақ бар, ал жөтел жоқтың қасы ма?"
+        "en": "Is your temperature above 38.5 °C with white patches on the tonsils, and hardly any cough?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_tonsil"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_long"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Боль или осиплость голоса длится дольше 2 недель?",
-        "kk": "Ауырсыну немесе қарлығу 2 аптадан ұзақ созылып жүр ме?"
+        "en": "Has the pain or hoarseness lasted longer than 2 weeks?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_long"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_viral"
         }
@@ -92,11 +92,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Возможен абсцесс или отёк гортани — это угрожает дыханию.",
-        "kk": "Абсцесс немесе көмейдің ісінуі болуы мүмкін — бұл тыныс алуға қауіп төндіреді."
+        "en": "Possible abscess or swelling of the larynx — this threatens your breathing."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -110,11 +110,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Похоже на бактериальную ангину (тонзиллит).",
-        "kk": "Бактериялық баспаға (тонзиллит) ұқсайды."
+        "en": "Looks like bacterial tonsillitis (strep throat)."
       },
       "action": {
         "ru": "Нужен осмотр ЛОР-врача в ближайшие 1–2 дня: врач решит, нужны ли антибиотики. Не принимайте антибиотики самостоятельно.",
-        "kk": "1–2 күн ішінде ЛОР дәрігерінің қарауы қажет: антибиотик керек пе, соны дәрігер шешеді. Антибиотикті өз бетіңізше ішпеңіз."
+        "en": "You need to see an ENT doctor within 1–2 days: the doctor will decide whether you need antibiotics. Do not take antibiotics on your own."
       },
       "specialist": "ent",
       "tests": [
@@ -125,7 +125,7 @@
       "preparation": {
         "Мазок из зева на стрептококк": {
           "ru": "Не ешьте, не пейте и не полощите горло за 2 часа до мазка.",
-          "kk": "Жағынды алардан 2 сағат бұрын тамақ ішпеңіз, су ішпеңіз, тамақты шаймаңыз."
+          "en": "Do not eat, drink or gargle for 2 hours before the swab."
         }
       },
       "clinic_action": "book_appointment",
@@ -136,11 +136,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Затяжная боль в горле или осиплость требует осмотра гортани.",
-        "kk": "Ұзаққа созылған тамақ ауруы немесе қарлығу көмейді қарауды қажет етеді."
+        "en": "A lingering sore throat or hoarseness needs an examination of the larynx."
       },
       "action": {
         "ru": "Запишитесь к ЛОР-врачу. Откажитесь от курения и берегите голос до приёма.",
-        "kk": "ЛОР дәрігеріне жазылыңыз. Қабылдауға дейін темекі шекпеңіз, дауысыңызды күтіңіз."
+        "en": "Book a visit with an ENT doctor. Avoid smoking and rest your voice until the appointment."
       },
       "specialist": "ent",
       "tests": [],
@@ -154,11 +154,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на вирусный фарингит — обычно проходит сам за 5–7 дней.",
-        "kk": "Вирустық фарингитке ұқсайды — әдетте 5–7 күнде өздігінен басылады."
+        "en": "Looks like viral pharyngitis — it usually clears up on its own in 5–7 days."
       },
       "action": {
         "ru": "Тёплое питьё, полоскания, пастилки от боли в горле из аптеки, при температуре — парацетамол. Если через 5 дней не лучше или поднялась высокая температура — запишитесь к врачу.",
-        "kk": "Жылы сусын, тамақты шаю, дәріханадан тамаққа арналған пастилкалар, қызба болса — парацетамол. 5 күннен кейін жақсармаса немесе қызу көтерілсе — дәрігерге жазылыңыз."
+        "en": "Warm drinks, gargling, throat lozenges from the pharmacy, and paracetamol for fever. If you are not better in 5 days or develop a high fever — book a visit with a doctor."
       },
       "specialist": null,
       "tests": [],

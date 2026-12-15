@@ -18,7 +18,7 @@ References: FR-W03362 (the booking engine + `ConfirmSlot`/confirm/decline path +
 ## Acceptance Criteria
 
 - AC-KYKC8T.1: Tapping the `appointment_booking` welcome goal no longer returns `BOOKING_COMING_SOON`. Core returns a new semantic outcome `IngressOutcomeDto.SpecialtyPicker` carrying the list of the clinic's **bookable specialist codes** — the distinct `specialist_codes` across the clinic's **active** doctors (sorted, deduped). No catalog keys / chrome strings cross the wire (FR-VWRNDR).
-- AC-KYKC8T.2: `messaging` renders `SpecialtyPicker` as a vertical menu whose buttons are localized specialty labels (new `bot.specialist.<code>` catalog keys, RU + KK) with callback ids `specialty:<code>`. A specialist code with no catalog label falls back to the raw code (same pattern as the admin SPA's `tCode`), never a blank button.
+- AC-KYKC8T.2: `messaging` renders `SpecialtyPicker` as a vertical menu whose buttons are localized specialty labels (new `bot.specialist.<code>` catalog keys, RU + EN) with callback ids `specialty:<code>`. A specialist code with no catalog label falls back to the raw code (same pattern as the admin SPA's `tCode`), never a blank button.
 - AC-KYKC8T.3: Tapping a `specialty:<code>` button runs the existing booking path: `BookingService.findFirstAvailable(clinicId, code, lookahead)` honoring the clinic's `min_lead_hours` window, then `pendingRepo.propose(clinicId, activeSessionId, slot, code)`, and returns the existing `ConfirmSlot` outcome (doctor + slot, confirm/decline buttons). The confirm/decline callbacks (`booking:confirm` / `booking:decline`) reuse the W03362 path unchanged (booking row, two reminders, `bot.booking.confirmed`).
 - AC-KYKC8T.4: The proposed/created booking attaches to the patient's **existing active session** (`bookings.session_id` = the session row already created at `/start`) — no schema change. Reminders + feedback resolve the patient's chat id through that session exactly as for symptom-triggered bookings.
 - AC-KYKC8T.5: When the chosen specialty has no available slot within the lookahead, the bot shows the existing `bot.booking.no_slots` message (no new string). When the clinic has **zero bookable specialties** (no active doctors / no specialist codes), tapping the booking goal shows the same `bot.booking.no_slots` (or contact-clinic) message rather than an empty picker.
@@ -37,7 +37,7 @@ Builds on FR-W03362 (booking engine + pending-booking + ConfirmSlot), FR-W3WDWH 
 **Messaging**
 - **New port outcome** (`port/IngressOutcome.kt`): `SpecialtyPicker(specialists: List<String>)` mirroring the core DTO; deserialized from the wire.
 - **Render** (`IngressRenderer`): a `SendMenu` (VERTICAL) with `text = catalog.get("bot.welcome.booking.pick_specialty", lang)` and one `MenuOption(id = "specialty:$code", label = specialtyLabel(code, lang))`, where `specialtyLabel` reads `bot.specialist.<code>` from the catalog, falling back to the raw code.
-- **Catalog** (`i18n/ru.yaml` + `kk.yaml`): add `bot.welcome.booking.pick_specialty` and `bot.specialist.<code>` for the pilot's specialist codes (therapist, neurologist, ent, infectionist, cardiologist, … — at least the dev-clinic set). KK + RU parity (mirrors the existing `MessageCatalogConsistencyTest`).
+- **Catalog** (`i18n/ru.yaml` + `en.yaml`): add `bot.welcome.booking.pick_specialty` and `bot.specialist.<code>` for the pilot's specialist codes (therapist, neurologist, ent, infectionist, cardiologist, … — at least the dev-clinic set). EN + RU parity (mirrors the existing `MessageCatalogConsistencyTest`).
 
 **Specialist list source:** the clinic's **active doctors'** `specialist_codes` (only bookable specialties), NOT the enabled-algorithm conclusion codes — so the picker never offers a specialty with no doctor.
 
@@ -53,7 +53,7 @@ Framework: JUnit 5 + `ktor-server-test-host` (core); the messaging module's exis
 
 **Messaging**
 - `IngressRenderer` renders `SpecialtyPicker` as a vertical menu with `specialty:<code>` callbacks and localized labels; an unknown code falls back to the raw code (AC.2).
-- Catalog parity: every new `bot.specialist.*` + `bot.welcome.booking.pick_specialty` key exists in RU + KK, non-blank (AC.2).
+- Catalog parity: every new `bot.specialist.*` + `bot.welcome.booking.pick_specialty` key exists in RU + EN, non-blank (AC.2).
 
 ## Notes
 

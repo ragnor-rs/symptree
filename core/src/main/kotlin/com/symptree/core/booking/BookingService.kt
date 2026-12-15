@@ -123,8 +123,8 @@ class BookingService(
         val doctorName = slot.doctorRef.displayName
 
         // Classify by the CLINIC-LOCAL calendar date, not a rolling 24h window: a
-        // slot that is <24h out but on the NEXT calendar day is a "завтра/ертең"
-        // pre-visit, not a "сегодня/бүгін" same-day reminder. When the 24h-before
+        // slot that is <24h out but on the NEXT calendar day is a "завтра/tomorrow"
+        // pre-visit, not a "сегодня/today" same-day reminder. When the 24h-before
         // instant is already past (a near-now booking the day before), the
         // pre-visit fires promptly (now+delay) instead of at a past instant.
         val zoneId = ZoneId.of(zone)

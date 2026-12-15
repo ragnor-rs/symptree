@@ -6,9 +6,9 @@
         "accent_color": null,
         "logo_url": null
     },
-    "default_language": "kk",
+    "default_language": "en",
     "allowed_languages": [
-        "kk"
+        "en"
     ],
     "timezone": "UTC",
     "telegram_bot": null

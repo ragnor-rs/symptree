@@ -164,10 +164,10 @@ class RouterValidatorTest {
 
     private fun sampleQuestionNode(): QuestionNode = QuestionNode(
         id = "q1",
-        text = mapOf("ru" to "Внезапно?", "kk" to "Күтпеген?"),
+        text = mapOf("ru" to "Внезапно?", "en" to "Sudden?"),
         options = listOf(
-            Option(value = "yes", label = mapOf("ru" to "Да", "kk" to "Иә"), next = "c1"),
-            Option(value = "no", label = mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "q2"),
+            Option(value = "yes", label = mapOf("ru" to "Да", "en" to "Yes"), next = "c1"),
+            Option(value = "no", label = mapOf("ru" to "Нет", "en" to "No"), next = "q2"),
         ),
     )
 

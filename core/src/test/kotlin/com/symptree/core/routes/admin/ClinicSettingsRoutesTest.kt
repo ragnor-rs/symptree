@@ -64,8 +64,8 @@ class ClinicSettingsRoutesTest {
         timezone: String = "Asia/Almaty",
         minLeadHours: Int = 48,
         firstDayOfWeek: Int = 0,
-        defaultLanguage: String = "kk",
-        allowedLanguages: List<String> = listOf("ru", "kk"),
+        defaultLanguage: String = "en",
+        allowedLanguages: List<String> = listOf("ru", "en"),
     ) = buildJsonObject {
         put("timezone", timezone)
         put("min_lead_hours", minLeadHours)
@@ -133,14 +133,14 @@ class ClinicSettingsRoutesTest {
         val putResp = client.put("/api/v1/admin/clinic-settings") {
             header("Authorization", "Bearer $token")
             contentType(ContentType.Application.Json)
-            setBody(settingsBody(timezone = "Asia/Almaty", minLeadHours = 48, firstDayOfWeek = 0, defaultLanguage = "kk"))
+            setBody(settingsBody(timezone = "Asia/Almaty", minLeadHours = 48, firstDayOfWeek = 0, defaultLanguage = "en"))
         }
         assertEquals(HttpStatusCode.OK, putResp.status, "got ${putResp.bodyAsText()}")
         val putObj = Json.parseToJsonElement(putResp.bodyAsText()).jsonObject
         assertEquals("Asia/Almaty", putObj["timezone"]?.jsonPrimitive?.content)
         assertEquals(48, putObj["min_lead_hours"]?.jsonPrimitive?.int)
         assertEquals(0, putObj["first_day_of_week"]?.jsonPrimitive?.int)
-        assertEquals("kk", putObj["default_language"]?.jsonPrimitive?.content)
+        assertEquals("en", putObj["default_language"]?.jsonPrimitive?.content)
 
         val getResp = client.get("/api/v1/admin/clinic-settings") { header("Authorization", "Bearer $token") }
         assertEquals(putResp.bodyAsText(), getResp.bodyAsText(), "PUT response must equal a subsequent GET")
@@ -199,8 +199,10 @@ class ClinicSettingsRoutesTest {
 
         val cases = listOf(
             "empty allowed" to settingsBody(defaultLanguage = "ru", allowedLanguages = emptyList()),
-            "default not member" to settingsBody(defaultLanguage = "kk", allowedLanguages = listOf("ru")),
-            "unsupported code" to settingsBody(defaultLanguage = "ru", allowedLanguages = listOf("ru", "en")),
+            "default not member" to settingsBody(defaultLanguage = "en", allowedLanguages = listOf("ru")),
+            "kk allowed" to settingsBody(defaultLanguage = "ru", allowedLanguages = listOf("ru", "kk")),
+            "kk default" to settingsBody(defaultLanguage = "kk", allowedLanguages = listOf("kk")),
+            "unsupported code" to settingsBody(defaultLanguage = "ru", allowedLanguages = listOf("ru", "tr")),
         )
         for ((label, body) in cases) {
             val resp = client.put("/api/v1/admin/clinic-settings") {
@@ -232,7 +234,7 @@ class ClinicSettingsRoutesTest {
         val resp = client.put("/api/v1/admin/clinic-settings") {
             header("Authorization", "Bearer $token")
             contentType(ContentType.Application.Json)
-            setBody(settingsBody(timezone = "Asia/Almaty", minLeadHours = 48, defaultLanguage = "kk", allowedLanguages = listOf("kk")))
+            setBody(settingsBody(timezone = "Asia/Almaty", minLeadHours = 48, defaultLanguage = "en", allowedLanguages = listOf("en")))
         }
         assertEquals(HttpStatusCode.OK, resp.status, "got ${resp.bodyAsText()}")
 
@@ -247,8 +249,8 @@ class ClinicSettingsRoutesTest {
         assertEquals("keep-me", prefs["some_other_pref"]?.jsonPrimitive?.content)
         assertEquals(apiKeyHashBefore, clinic.config["api_key_hash"]?.jsonPrimitive?.content)
         // Language columns updated.
-        assertEquals("kk", clinic.defaultLanguage)
-        assertEquals(listOf("kk"), clinic.allowedLanguages)
+        assertEquals("en", clinic.defaultLanguage)
+        assertEquals(listOf("en"), clinic.allowedLanguages)
     }
 
     @Test
@@ -312,8 +314,8 @@ class ClinicSettingsRoutesTest {
             put("timezone", "Asia/Almaty")
             put("min_lead_hours", 48)
             put("first_day_of_week", 0)
-            put("default_language", "kk")
-            put("allowed_languages", buildJsonArrayOf(listOf("kk")))
+            put("default_language", "en")
+            put("allowed_languages", buildJsonArrayOf(listOf("en")))
         }.toString()
 
         val resp = client.put("/api/v1/admin/clinic-settings") {
@@ -324,7 +326,7 @@ class ClinicSettingsRoutesTest {
         assertEquals(HttpStatusCode.OK, resp.status, "got ${resp.bodyAsText()}")
 
         // A changed; B untouched.
-        assertEquals("kk", clinicRepo.findById(clinicA)?.defaultLanguage)
+        assertEquals("en", clinicRepo.findById(clinicA)?.defaultLanguage)
         assertEquals("ru", clinicRepo.findById(clinicB)?.defaultLanguage, "clinic B must be untouched")
     }
 }

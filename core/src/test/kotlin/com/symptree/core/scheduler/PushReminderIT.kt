@@ -99,7 +99,7 @@ class PushReminderIT {
 
     private fun appPatientSession(): AppPatient {
         val issued = requireNotNull(patientTokens.issue(clinicId))
-        val session = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", issued.accountId.toString(), "kk")
+        val session = sessionRepo.insertActive(clinicId, "PATIENT_ACCOUNT", issued.accountId.toString(), "en")
         return AppPatient(issued.accountId, session, issued.token)
     }
 

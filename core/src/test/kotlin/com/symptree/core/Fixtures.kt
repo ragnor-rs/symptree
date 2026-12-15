@@ -28,7 +28,7 @@ object Fixtures {
         slug: String = "clinic-${seq.incrementAndGet()}",
         name: String = "Fixture Clinic $slug",
         defaultLanguage: String = "ru",
-        allowedLanguages: List<String> = listOf("ru", "kk"),
+        allowedLanguages: List<String> = listOf("ru", "en"),
         config: JsonObject = JsonObject(emptyMap()),
         apiKey: String = "ck_test_${slug}_${seq.get()}",
     ): ClinicFixture {

@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Сердцебиение и давление",
-      "kk": "Жүрек соғуы және қан қысымы"
+      "en": "Palpitations and blood pressure"
     },
     "category": "cardio",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Есть обморок, боль в груди, сильная одышка или давление выше 180/120 с головной болью или нарушением зрения?",
-        "kk": "Талып қалу, кеуде ауыруы, қатты ентігу немесе бас ауруымен не көру бұзылысымен 180/120-дан жоғары қысым бар ма?"
+        "en": "Have you fainted, or do you have chest pain, severe shortness of breath, or blood pressure above 180/120 with a headache or vision problems?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_what"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Что беспокоит больше?",
-        "kk": "Сізді көбірек не мазалайды?"
+        "en": "What bothers you most?"
       },
       "options": [
         {
           "value": "palp",
           "label": {
             "ru": "Сердцебиение, перебои в работе сердца",
-            "kk": "Жүрек соғуы, жүрек жұмысындағы іркілістер"
+            "en": "Palpitations, skipped or irregular heartbeats"
           },
           "next": "q_trigger"
         },
@@ -56,7 +56,7 @@
           "value": "bp",
           "label": {
             "ru": "Повышенное давление",
-            "kk": "Қан қысымының көтерілуі"
+            "en": "High blood pressure"
           },
           "next": "q_bp"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Сердцебиение бывает только после кофе, энергетиков, алкоголя или сильного стресса и быстро проходит?",
-        "kk": "Жүрек соғуы тек кофе, энергетик, алкоголь не қатты стресстен кейін болып, тез баса ма?"
+        "en": "Do the palpitations happen only after coffee, energy drinks, alcohol or severe stress, and pass quickly?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_benign"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_arrhythmia"
         }
@@ -91,14 +91,14 @@
       "type": "question",
       "text": {
         "ru": "Давление при повторных измерениях в покое выше 140/90?",
-        "kk": "Тыныштықта қайта өлшегенде қысым 140/90-нан жоғары ма?"
+        "en": "Is your blood pressure above 140/90 on repeated readings at rest?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_hypertension"
         },
@@ -106,7 +106,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_benign"
         }
@@ -117,11 +117,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть гипертонический криз, инфаркт или опасная аритмия.",
-        "kk": "Бұл гипертониялық криз, инфаркт немесе қауіпті аритмия болуы мүмкін."
+        "en": "This may be a hypertensive crisis, a heart attack or a dangerous arrhythmia."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -135,11 +135,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Перебои в работе сердца без явной причины могут быть аритмией.",
-        "kk": "Себепсіз жүрек іркілістері аритмия болуы мүмкін."
+        "en": "Irregular heartbeats without an obvious cause may be an arrhythmia."
       },
       "action": {
         "ru": "Запишитесь к кардиологу в ближайшие дни. Если во время приступа есть возможность — запишите ЭКГ или пульс на смарт-часах.",
-        "kk": "Жақын күндері кардиологқа жазылыңыз. Ұстама кезінде мүмкіндік болса — ЭКГ түсіріңіз немесе смарт-сағатпен тамыр соғысын жазып алыңыз."
+        "en": "Book a visit with a cardiologist in the next few days. If you can, record an ECG or your pulse on a smartwatch during an episode."
       },
       "specialist": "cardiologist",
       "tests": [
@@ -157,11 +157,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Повторно повышенное давление похоже на артериальную гипертензию.",
-        "kk": "Қайта-қайта көтерілген қысым артериялық гипертензияға ұқсайды."
+        "en": "Repeatedly raised blood pressure looks like hypertension."
       },
       "action": {
         "ru": "Запишитесь к кардиологу. До приёма измеряйте давление утром и вечером и записывайте результаты; ограничьте соль.",
-        "kk": "Кардиологқа жазылыңыз. Қабылдауға дейін қысымды таңертең және кешке өлшеп, нәтижесін жазып отырыңыз; тұзды азайтыңыз."
+        "en": "Book a visit with a cardiologist. Until then, measure your blood pressure morning and evening and write down the readings; cut down on salt."
       },
       "specialist": "cardiologist",
       "tests": [
@@ -173,7 +173,7 @@
       "preparation": {
         "Биохимия крови": {
           "ru": "Сдаётся натощак: последний приём пищи за 8–12 часов, воду пить можно.",
-          "kk": "Аш қарынға тапсырылады: соңғы тамақ 8–12 сағат бұрын, су ішуге болады."
+          "en": "Taken fasting: last meal 8–12 hours before; you may drink water."
         }
       },
       "clinic_action": "book_appointment",
@@ -184,11 +184,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на безопасную реакцию на кофеин, стресс или недосып.",
-        "kk": "Кофеинге, стресске немесе ұйқы жетіспеушілігіне қауіпсіз реакцияға ұқсайды."
+        "en": "Looks like a harmless reaction to caffeine, stress or lack of sleep."
       },
       "action": {
         "ru": "Сократите кофе и энергетики, высыпайтесь, больше двигайтесь. Если эпизоды станут чаще или появятся головокружение или слабость — запишитесь к кардиологу.",
-        "kk": "Кофе мен энергетикті азайтыңыз, жеткілікті ұйықтаңыз, көбірек қозғалыңыз. Эпизодтар жиілесе немесе бас айналу не әлсіздік пайда болса — кардиологқа жазылыңыз."
+        "en": "Cut down on coffee and energy drinks, get enough sleep and move more. If the episodes become more frequent or you get dizziness or weakness — book a visit with a cardiologist."
       },
       "specialist": null,
       "tests": [],

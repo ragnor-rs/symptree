@@ -5,7 +5,7 @@
             "type": "LanguagePicker",
             "allowed": [
                 "ru",
-                "kk"
+                "en"
             ]
         }
     ]

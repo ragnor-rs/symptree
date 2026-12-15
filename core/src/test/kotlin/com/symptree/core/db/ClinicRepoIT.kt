@@ -114,14 +114,14 @@ class ClinicRepoIT {
             slug = "alpha",
             name = "Alpha",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
             config = buildJsonObject { put("api_key_hash", JsonPrimitive("h")) },
         )
         val inserted = repo.insertClinic(req)
         assertEquals("alpha", inserted.slug)
         assertEquals("Alpha", inserted.name)
         assertTrue(inserted.id > 0)
-        assertEquals(listOf("ru", "kk"), inserted.allowedLanguages)
+        assertEquals(listOf("ru", "en"), inserted.allowedLanguages)
         assertEquals("h", inserted.config["api_key_hash"]?.jsonPrimitive?.contentOrNull)
 
         val byslug = repo.findBySlug("alpha")

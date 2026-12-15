@@ -73,8 +73,8 @@ describe('ApiClient', () => {
         timezone: 'Asia/Almaty',
         min_lead_hours: 48,
         first_day_of_week: 0,
-        default_language: 'kk',
-        allowed_languages: ['kk'],
+        default_language: 'en',
+        allowed_languages: ['en'],
       }),
     ) as unknown as typeof fetch
     const client = new ApiClient({ getToken: () => 't', onUnauthorized: () => {}, fetchImpl })
@@ -83,8 +83,8 @@ describe('ApiClient', () => {
       timezone: 'Asia/Almaty',
       min_lead_hours: 48,
       first_day_of_week: 0,
-      default_language: 'kk',
-      allowed_languages: ['kk'],
+      default_language: 'en',
+      allowed_languages: ['en'],
     })
 
     const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0]

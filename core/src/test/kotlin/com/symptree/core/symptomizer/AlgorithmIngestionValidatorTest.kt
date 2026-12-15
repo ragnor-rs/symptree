@@ -17,15 +17,15 @@ import kotlin.test.fail
  */
 class AlgorithmIngestionValidatorTest {
 
-    private val ruKk = setOf("ru", "kk")
+    private val ruEn = setOf("ru", "en")
 
     // ---------- happy path ----------
 
     @Test
-    fun `AC-3 happy path two-node tree with full RU+KK passes`() {
+    fun `AC-3 happy path two-node tree with full RU+EN passes`() {
         val algo = twoNodeAlgorithm()
         // Should not throw.
-        AlgorithmIngestionValidator.validate(algo, ruKk)
+        AlgorithmIngestionValidator.validate(algo, ruEn)
     }
 
     // ---------- (a) bad entry_point ----------
@@ -33,7 +33,7 @@ class AlgorithmIngestionValidatorTest {
     @Test
     fun `AC-3 rejects when entry_point references missing node`() {
         val algo = twoNodeAlgorithm().copy(entryPoint = "no_such_node")
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("no_such_node", ex.nodeId)
         val reason = ex.reason
         assertTrue(
@@ -53,7 +53,7 @@ class AlgorithmIngestionValidatorTest {
             val brokenQ = q.copy(options = brokenOptions)
             base.copy(nodes = base.nodes.toMutableMap().apply { put("q1", brokenQ) })
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("q1", ex.nodeId, "error must name the node that owns the bad option")
         val reason = ex.reason
         assertTrue(
@@ -70,17 +70,17 @@ class AlgorithmIngestionValidatorTest {
     fun `AC-3 rejects when a QuestionNode text is missing a required language`() {
         val algo = twoNodeAlgorithm().let { base ->
             val q = base.nodes["q1"] as QuestionNode
-            val brokenQ = q.copy(text = mapOf("ru" to q.text["ru"]!!)) // drop kk
+            val brokenQ = q.copy(text = mapOf("ru" to q.text["ru"]!!)) // drop en
             base.copy(nodes = base.nodes.toMutableMap().apply { put("q1", brokenQ) })
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("q1", ex.nodeId)
         val reason = ex.reason
         assertTrue(
             reason is ValidationReason.MissingLanguage,
             "expected MissingLanguage, got ${reason::class.simpleName}",
         )
-        assertEquals("kk", reason.lang)
+        assertEquals("en", reason.lang)
         assertEquals("text", reason.field)
     }
 
@@ -89,29 +89,29 @@ class AlgorithmIngestionValidatorTest {
         val algo = twoNodeAlgorithm().let { base ->
             val q = base.nodes["q1"] as QuestionNode
             val opts = q.options.toMutableList()
-            opts[0] = opts[0].copy(label = mapOf("ru" to "Да")) // drop kk
+            opts[0] = opts[0].copy(label = mapOf("ru" to "Да")) // drop en
             val brokenQ = q.copy(options = opts)
             base.copy(nodes = base.nodes.toMutableMap().apply { put("q1", brokenQ) })
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("q1", ex.nodeId)
         val reason = ex.reason
         assertTrue(reason is ValidationReason.MissingLanguage)
-        assertEquals("kk", reason.lang)
+        assertEquals("en", reason.lang)
     }
 
     @Test
     fun `AC-3 rejects when conclusion diagnosis is missing a required language`() {
         val algo = twoNodeAlgorithm().let { base ->
             val c = base.nodes["demo_emergency"] as ConclusionNode
-            val brokenC = c.copy(diagnosis = mapOf("ru" to c.diagnosis["ru"]!!)) // drop kk
+            val brokenC = c.copy(diagnosis = mapOf("ru" to c.diagnosis["ru"]!!)) // drop en
             base.copy(nodes = base.nodes.toMutableMap().apply { put("demo_emergency", brokenC) })
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("demo_emergency", ex.nodeId)
         val reason = ex.reason
         assertTrue(reason is ValidationReason.MissingLanguage)
-        assertEquals("kk", reason.lang)
+        assertEquals("en", reason.lang)
         assertEquals("diagnosis", reason.field)
     }
 
@@ -119,14 +119,14 @@ class AlgorithmIngestionValidatorTest {
     fun `AC-3 rejects when conclusion action is missing a required language`() {
         val algo = twoNodeAlgorithm().let { base ->
             val c = base.nodes["demo_emergency"] as ConclusionNode
-            val brokenC = c.copy(action = mapOf("ru" to c.action["ru"]!!)) // drop kk
+            val brokenC = c.copy(action = mapOf("ru" to c.action["ru"]!!)) // drop en
             base.copy(nodes = base.nodes.toMutableMap().apply { put("demo_emergency", brokenC) })
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         assertEquals("demo_emergency", ex.nodeId)
         val reason = ex.reason
         assertTrue(reason is ValidationReason.MissingLanguage)
-        assertEquals("kk", reason.lang)
+        assertEquals("en", reason.lang)
         assertEquals("action", reason.field)
     }
 
@@ -139,10 +139,10 @@ class AlgorithmIngestionValidatorTest {
                 ),
             )
         }
-        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruKk) }
+        val ex = assertThrowsValidation { AlgorithmIngestionValidator.validate(algo, ruEn) }
         val reason = ex.reason
         assertTrue(reason is ValidationReason.MissingLanguage)
-        assertEquals("kk", reason.lang)
+        assertEquals("en", reason.lang)
         assertEquals("name", reason.field)
     }
 
@@ -153,7 +153,7 @@ class AlgorithmIngestionValidatorTest {
             algorithmId = "symptom_demo_adult",
             version = "2.1.0",
             metadata = AlgorithmMetadata(
-                name = mapOf("ru" to "ДЕМО-дерево", "kk" to "ДЕМО-ағаш"),
+                name = mapOf("ru" to "ДЕМО-дерево", "en" to "DEMO tree"),
                 category = "neurology",
                 ageGroup = "adult",
                 estimatedTimeMinutes = 3,
@@ -162,16 +162,16 @@ class AlgorithmIngestionValidatorTest {
             nodes = mapOf(
                 "q1" to QuestionNode(
                     id = "q1",
-                    text = mapOf("ru" to "Внезапно?", "kk" to "Күтпеген?"),
+                    text = mapOf("ru" to "Внезапно?", "en" to "Sudden?"),
                     options = listOf(
                         Option(
                             value = "yes",
-                            label = mapOf("ru" to "Да", "kk" to "Иә"),
+                            label = mapOf("ru" to "Да", "en" to "Yes"),
                             next = "demo_emergency",
                         ),
                         Option(
                             value = "no",
-                            label = mapOf("ru" to "Нет", "kk" to "Жоқ"),
+                            label = mapOf("ru" to "Нет", "en" to "No"),
                             next = "demo_emergency",
                         ),
                     ),
@@ -179,8 +179,8 @@ class AlgorithmIngestionValidatorTest {
                 "demo_emergency" to ConclusionNode(
                     id = "demo_emergency",
                     urgency = Urgency.EMERGENCY,
-                    diagnosis = mapOf("ru" to "ДЕМО-исход", "kk" to "ДЕМО-қорытынды"),
-                    action = mapOf("ru" to "ДЕМО-действие", "kk" to "ДЕМО-әрекет"),
+                    diagnosis = mapOf("ru" to "ДЕМО-исход", "en" to "DEMO outcome"),
+                    action = mapOf("ru" to "ДЕМО-действие", "en" to "DEMO action"),
                     specialist = null,
                     tests = emptyList(),
                     additionalTests = emptyList(),

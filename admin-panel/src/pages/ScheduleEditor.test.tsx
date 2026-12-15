@@ -14,7 +14,7 @@ function jsonResponse(status: number, body: unknown): Response {
   } as Response
 }
 
-const SETTINGS = { timezone: 'UTC', first_day_of_week: 1, default_language: 'ru', allowed_languages: ['ru', 'kk'] }
+const SETTINGS = { timezone: 'UTC', first_day_of_week: 1, default_language: 'ru', allowed_languages: ['ru', 'en'] }
 
 /**
  * Routes the editor's mount-time reads (GET weekly-hours / clinic-settings / time-off)
