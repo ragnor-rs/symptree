@@ -135,6 +135,33 @@ class SessionRepo(private val database: PostgresDatabase) {
     }
 
     /**
+     * Issue #22 — every session at [clinicId] whose patient holds the account
+     * [accountId] as an identity, on any channel, oldest first: what the signed-in
+     * patient exports and deletes. The same person's sessions at another clinic,
+     * and anonymized sessions (no patient), are not among them.
+     */
+    fun listForPatientAccount(clinicId: Long, accountId: Long): List<Session> {
+        database.getConnection().use { conn ->
+            conn.prepareStatement(
+                "SELECT s.id, s.clinic_id, s.platform, s.platform_user_id, s.language, " +
+                    "s.current_algorithm_id, s.current_node_id, s.history, s.status, s.patient_id " +
+                    "FROM sessions s " +
+                    "JOIN patient_identities pi ON pi.patient_id = s.patient_id " +
+                    "AND pi.kind = 'PATIENT_ACCOUNT' AND pi.value = ? " +
+                    "WHERE s.clinic_id = ? ORDER BY s.created_at ASC, s.id ASC",
+            ).use { ps ->
+                ps.setString(1, accountId.toString())
+                ps.setLong(2, clinicId)
+                ps.executeQuery().use { rs ->
+                    val out = mutableListOf<Session>()
+                    while (rs.next()) out += rs.toSession()
+                    return out
+                }
+            }
+        }
+    }
+
+    /**
      * AC-MG7TSR.6 — cursor-paginated, clinic-scoped session summaries for the
      * admin list endpoint. Filters by optional [status] and a `created_at`
      * window (`[from, to)`); pages forward by `id` (cursor = last id seen).
