@@ -35,7 +35,7 @@ sealed class ValidationResult {
  */
 object ClinicConfigValidator {
 
-    private val SUPPORTED_LANGUAGES = setOf("ru", "kk", "tr", "uz", "kg", "ka")
+    private val SUPPORTED_LANGUAGES = setOf("ru", "en")
     private val SLUG_REGEX = Regex("^[a-z0-9-]{3,64}$")
 
     // Minimal e-mail shape check — one local part, one @, a dotted domain. The

@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Сыпь и изменения кожи",
-      "kk": "Бөртпе және тері өзгерістері"
+      "en": "Rash and skin changes"
     },
     "category": "skin",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Сыпь появилась вместе с отёком губ, лица или языка, затруднённым дыханием или головокружением?",
-        "kk": "Бөртпе ерін, бет не тілдің ісінуімен, тыныс алудың қиындауымен не бас айналумен бірге пайда болды ма?"
+        "en": "Did the rash appear together with swelling of the lips, face or tongue, difficulty breathing or dizziness?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg_ana"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_petechia"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Есть высокая температура и тёмно-красные пятна, которые не бледнеют, если прижать к ним стакан?",
-        "kk": "Жоғары қызба және стақанды басқанда бозармайтын қою қызыл дақтар бар ма?"
+        "en": "Do you have a high fever and dark red spots that do not fade when you press a glass against them?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg_mening"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_mole"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Речь о родинке, которая меняет форму, цвет, размер, кровоточит или чешется?",
-        "kk": "Пішіні, түсі, көлемі өзгеретін, қанайтын немесе қышитын мең туралы ма?"
+        "en": "Is it about a mole that is changing shape, colour or size, bleeding or itching?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_mole"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_new"
         }
@@ -91,14 +91,14 @@
       "type": "question",
       "text": {
         "ru": "Сыпь появилась после нового лекарства, косметики, еды или контакта с растениями?",
-        "kk": "Бөртпе жаңа дәріден, косметикадан, тағамнан не өсімдікпен жанасудан кейін пайда болды ма?"
+        "en": "Did the rash appear after a new medicine, cosmetic, food or contact with plants?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_allergy"
         },
@@ -106,7 +106,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_derm"
         }
@@ -117,11 +117,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть анафилаксия — тяжёлая аллергическая реакция.",
-        "kk": "Бұл анафилаксия — ауыр аллергиялық реакция болуы мүмкін."
+        "en": "This may be anaphylaxis — a severe allergic reaction."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -135,11 +135,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Такая сыпь с температурой может быть признаком менингококковой инфекции.",
-        "kk": "Қызбамен бірге мұндай бөртпе менингококк инфекциясының белгісі болуы мүмкін."
+        "en": "A rash like this with a fever may be a sign of meningococcal infection."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -153,11 +153,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Изменяющаяся родинка требует осмотра, чтобы исключить меланому.",
-        "kk": "Өзгеріп жатқан меңді меланоманы жоққа шығару үшін қарау қажет."
+        "en": "A changing mole needs to be examined to rule out melanoma."
       },
       "action": {
         "ru": "Запишитесь к дерматологу в ближайшие 1–2 недели. Не травмируйте и не удаляйте родинку сами; сфотографируйте её с линейкой для сравнения.",
-        "kk": "1–2 апта ішінде дерматологқа жазылыңыз. Меңді жарақаттамаңыз әрі өзіңіз алып тастамаңыз; салыстыру үшін сызғышпен суретке түсіріңіз."
+        "en": "Book a visit with a dermatologist within 1–2 weeks. Do not injure or remove the mole yourself; photograph it next to a ruler for comparison."
       },
       "specialist": "dermatologist",
       "tests": [
@@ -173,11 +173,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на аллергический или контактный дерматит.",
-        "kk": "Аллергиялық немесе жанасу дерматитіне ұқсайды."
+        "en": "Looks like allergic or contact dermatitis."
       },
       "action": {
         "ru": "Прекратите контакт с вероятным источником. Антигистаминное средство из аптеки поможет от зуда. Если сыпь распространяется или не проходит за 5 дней — запишитесь к дерматологу. Если сыпь после лекарства — сообщите врачу, который его назначил.",
-        "kk": "Ықтимал көзімен жанасуды тоқтатыңыз. Қышуға дәріханадағы антигистаминдік дәрі көмектеседі. Бөртпе таралса немесе 5 күнде басылмаса — дерматологқа жазылыңыз. Бөртпе дәріден кейін болса — оны тағайындаған дәрігерге хабарлаңыз."
+        "en": "Stop contact with the likely cause. An antihistamine from the pharmacy will help with the itch. If the rash spreads or does not clear in 5 days — book a visit with a dermatologist. If the rash followed a medicine — tell the doctor who prescribed it."
       },
       "specialist": null,
       "tests": [],
@@ -191,11 +191,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Причину сыпи лучше установить на осмотре: это может быть экзема, псориаз, грибок или инфекция.",
-        "kk": "Бөртпенің себебін қарау кезінде анықтаған жөн: экзема, псориаз, саңырауқұлақ не инфекция болуы мүмкін."
+        "en": "The cause of the rash is best found at an examination: it may be eczema, psoriasis, a fungal or another infection."
       },
       "action": {
         "ru": "Запишитесь к дерматологу. До приёма не мажьте сыпь гормональными мазями — это может помешать диагнозу.",
-        "kk": "Дерматологқа жазылыңыз. Қабылдауға дейін бөртпеге гормондық жақпа жақпаңыз — бұл диагнозға кедергі келтіруі мүмкін."
+        "en": "Book a visit with a dermatologist. Until then, do not apply steroid creams to the rash — they can interfere with the diagnosis."
       },
       "specialist": "dermatologist",
       "tests": [],

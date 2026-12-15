@@ -248,7 +248,7 @@ class BookingServiceTest {
     fun `confirm next-day slot under 24h out is a pre-visit reminder, not same-day`() = runBlocking {
         // clock=2026-07-01T08:00Z; slot tomorrow 07:00 (+23h). slot_at-24h is in the
         // past, but the visit is the NEXT clinic-local calendar day, so the reminder
-        // must be the "завтра/ертең" pre-visit — NOT the "сегодня/бүгін" same-day one
+        // must be the "завтра/tomorrow" pre-visit — NOT the "сегодня/today" same-day one
         // (the bilingual wording bug the M2 smoke surfaced). When slot_at-24h is past,
         // the pre-visit fires promptly (now+1min) rather than at a past instant.
         val target = slot(docA, "2026-07-02T07:00:00Z")

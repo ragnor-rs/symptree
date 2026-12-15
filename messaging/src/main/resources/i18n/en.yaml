@@ -1,0 +1,75 @@
+# FR-VWRNDR — English view-layer catalog (the single frontend i18n source).
+#
+# Flat Map<String, String> keyed by dot-notation paths (loaded by
+# com.symptree.messaging.i18n.MessageCatalog.loadFromClasspath). One disjoint key
+# set spanning BOTH paths: ingress chrome + reminder/feedback/booking-outgoing.
+# Keep in lockstep with ru.yaml — same key set, language-specific values.
+# {param} tokens are interpolated by the renderer.
+
+# --- Welcome + goal-pick menu -------------------------------------------------
+bot.welcome.text: "Hello! I can help you make sense of your symptoms and book a doctor's appointment."
+bot.welcome.menu_prompt: "How can I help you?"
+bot.welcome.goal.symptom_consultation: "🩺 Understand my symptoms"
+bot.welcome.goal.appointment_booking: "📅 Book a doctor's appointment"
+bot.welcome.goal.service_info: "ℹ️ Learn about services"
+bot.welcome.unknown_goal: "I couldn't recognise your choice. Please pick an option from the menu."
+
+# --- Consent to process health data (asked before anything else) --------------
+bot.consent.request: "Before we continue, we need your consent.\n\nThe clinic «{clinic}» will process your personal data, including the information about your health that you share in this chat, to find you a doctor and book your appointment.\n\nYou can withdraw consent at any time with the /consent command.\n\nDo you consent to the processing of this data?"
+bot.signin.done: "✅ You have signed in to the «{clinic}» clinic app. Return to the app."
+bot.signin.revoke: "This wasn't me — sign out"
+bot.signin.expired: "The sign-in link is invalid or has expired. Start signing in again from the app."
+bot.signin.revoked: "Sign-in cancelled: the app has signed out of your account."
+bot.consent.give: "✅ I consent"
+bot.consent.refuse: "❌ I do not consent"
+bot.consent.refused: "I can't continue without your consent, so the conversation has ended. If you change your mind, send /start. You can book an appointment by contacting the clinic directly."
+
+# --- Symptomizer prompts ------------------------------------------------------
+bot.symptom.prompt_main_complaint: "Please tell me what is bothering you."
+bot.symptom.llm_unavailable: "I can't understand the answer right now. Please pick an option from the menu below."
+bot.symptom.tree_picker: "I can't understand the complaint right now. Please pick a matching topic from the list below."
+bot.symptom.reprompt.out_of_set: "I couldn't match your answer to the options. Please pick one of the menu items."
+bot.symptom.reprompt.low_confidence: "I'm not sure I understood correctly. Please clarify by picking an option from the menu."
+bot.symptom.reprompt.null_pick: "I couldn't recognise the answer. Please pick one of the options."
+bot.symptom.reprompt.non_symptom_intent: "It looks like your question isn't about symptoms. If you'd like to continue, pick an option from the menu."
+bot.symptom.reprompt.menu_header: "Please pick the option that fits:"
+bot.symptom.no_algorithm_match: "Unfortunately, this clinic doesn't have a scenario for this complaint yet. Try describing the symptom differently or pick another option from the menu."
+
+# --- Stub goal flows ----------------------------------------------------------
+bot.booking.coming_soon: "Booking a doctor's appointment in the bot is coming soon. For now, please contact the clinic directly."
+bot.faq.coming_soon: "Information about services is coming soon. For now, you can ask the clinic's administrator for details."
+
+# --- Auto-booking confirm/decline + outcome -----------------------------------
+bot.booking.confirm_slot: "Doctor {doctor} — {datetime} — confirm the appointment?"
+bot.booking.confirm_yes: "✅ Yes, book it"
+bot.booking.confirm_no: "🔄 Another time"
+bot.booking.no_slots: "Unfortunately, there are no free slots right now. Please contact the clinic directly."
+bot.booking.confirmed: "Done! You are booked with {doctor} on {datetime}. We will send you a reminder."
+bot.booking.contact_clinic: "All right. To find a convenient time, please contact the clinic directly."
+
+# --- Conclusion ---------------------------------------------------------------
+# Urgency icons are view artifacts selected off the Urgency enum (AC-VWRNDR.7);
+# language-independent, so ru and en hold the same glyph.
+bot.conclusion.urgency.emergency: "🚨"
+bot.conclusion.urgency.urgent: "⚠️"
+bot.conclusion.urgency.routine: "📌"
+bot.conclusion.urgency.self_care: "🏠"
+bot.conclusion.tests: "Preliminary tests"
+bot.conclusion.cta.book: "Book now"
+bot.conclusion.cta.book_prompt: "Ready to book an appointment?"
+bot.conclusion.cta.emergency: "Call an ambulance or go to the nearest emergency department right away."
+bot.conclusion.cta.pharmacy: "Visit a pharmacy for over-the-counter remedies."
+bot.conclusion.cta.self_care: "Try home care measures and keep an eye on how you feel."
+
+# --- Language switch ----------------------------------------------------------
+bot.language.prompt: "Choose a language:"
+bot.language.option.ru: "Русский"
+bot.language.option.en: "English"
+bot.language.changed: "Language switched to {language}."
+bot.language.not_allowed: "The language {language} is not available for this clinic."
+
+# --- Reminders + feedback (outgoing path) -------------------------------------
+bot.reminder.pre_visit_24h: "Reminder: your visit to {doctor} is tomorrow at {time}."
+bot.reminder.same_day: "Reminder: your visit to {doctor} is today at {time}."
+bot.feedback.prompt: "How was your visit to {doctor}? Please share your feedback."
+bot.booking.cancelled: "Your appointment with {doctor} at {time} has been cancelled by the clinic. Book again if needed."

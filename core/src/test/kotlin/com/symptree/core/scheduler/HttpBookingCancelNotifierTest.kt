@@ -46,7 +46,7 @@ class HttpBookingCancelNotifierTest {
             notifier.bookingCancelled(
                 clinicId = 7L,
                 platformUserId = "tg-42",
-                language = "kk",
+                language = "en",
                 doctorName = "Dr. House",
                 slotAt = slot,
             )
@@ -58,7 +58,7 @@ class HttpBookingCancelNotifierTest {
         val body = recorded.body.readUtf8()
         assertTrue(body.contains("\"kind\":\"booking_cancelled\""), "wrong kind: $body")
         assertTrue(body.contains("\"platform_user_id\":\"tg-42\""), "missing platform_user_id: $body")
-        assertTrue(body.contains("\"language\":\"kk\""), "missing language: $body")
+        assertTrue(body.contains("\"language\":\"en\""), "missing language: $body")
         assertTrue(body.contains("\"doctor_name\":\"Dr. House\""), "missing doctor_name: $body")
         assertTrue(body.contains("\"slot_at\":${slot.toEpochMilli()}"), "slot_at must be epoch millis: $body")
         assertTrue(body.contains("\"clinic_zone\":\"Asia/Almaty\""), "zoneFor not applied: $body")

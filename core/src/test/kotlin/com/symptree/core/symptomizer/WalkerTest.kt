@@ -132,7 +132,7 @@ class WalkerTest {
         algorithmId = "symptom_demo_adult",
         version = "2.1.0",
         metadata = AlgorithmMetadata(
-            name = mapOf("ru" to "Г", "kk" to "Б"),
+            name = mapOf("ru" to "Г", "en" to "B"),
             category = "neurology",
             ageGroup = "adult",
             estimatedTimeMinutes = 3,
@@ -141,25 +141,25 @@ class WalkerTest {
         nodes = mapOf(
             "q1" to QuestionNode(
                 id = "q1",
-                text = mapOf("ru" to "Внезапно?", "kk" to "Күтпеген?"),
+                text = mapOf("ru" to "Внезапно?", "en" to "Sudden?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "demo_emergency"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "q2"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "demo_emergency"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "q2"),
                 ),
             ),
             "q2" to QuestionNode(
                 id = "q2",
-                text = mapOf("ru" to "Долго?", "kk" to "Ұзақ?"),
+                text = mapOf("ru" to "Долго?", "en" to "Long?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "demo_emergency"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "demo_emergency"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "demo_emergency"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "demo_emergency"),
                 ),
             ),
             "demo_emergency" to ConclusionNode(
                 id = "demo_emergency",
                 urgency = Urgency.EMERGENCY,
-                diagnosis = mapOf("ru" to "ДЕМО-исход", "kk" to "ДЕМО-қорытынды"),
-                action = mapOf("ru" to "ДЕМО-действие", "kk" to "ДЕМО-әрекет"),
+                diagnosis = mapOf("ru" to "ДЕМО-исход", "en" to "DEMO outcome"),
+                action = mapOf("ru" to "ДЕМО-действие", "en" to "DEMO action"),
                 specialist = null,
                 tests = emptyList(),
                 additionalTests = emptyList(),

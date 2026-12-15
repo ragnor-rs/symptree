@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 /**
  * AC-KT4697.6 (DB layer):
  *   AlgorithmSeedLoader.seed(repo, resourcePath = "algorithms") reads each
- *   classpath JSON file under `resourcePath`, validates it against RU+KK,
+ *   classpath JSON file under `resourcePath`, validates it against RU+EN,
  *   and inserts it via repo.insert(algo, ingestedBy = "seed") IF
  *   (algorithm_key, version) is not already present. Idempotent on re-run.
  *

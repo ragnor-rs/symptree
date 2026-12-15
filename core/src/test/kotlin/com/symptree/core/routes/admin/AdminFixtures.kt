@@ -71,7 +71,7 @@ object AdminFixtures {
         algorithmId = key,
         version = version,
         metadata = AlgorithmMetadata(
-            name = mapOf("ru" to "Фикстура", "kk" to "Фикстура"),
+            name = mapOf("ru" to "Фикстура", "en" to "Fixture"),
             category = "general",
             ageGroup = "adult",
             estimatedTimeMinutes = 1,
@@ -80,20 +80,20 @@ object AdminFixtures {
         nodes = mapOf(
             "q1" to QuestionNode(
                 id = "q1",
-                text = mapOf("ru" to "Вопрос?", "kk" to "Сұрақ?"),
+                text = mapOf("ru" to "Вопрос?", "en" to "Question?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "concl"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "concl"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "concl"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "concl"),
                 ),
             ),
             "concl" to ConclusionNode(
                 id = "concl",
                 urgency = Urgency.URGENT,
-                diagnosis = mapOf("ru" to "Срочный диагноз", "kk" to "Шұғыл диагноз"),
-                action = mapOf("ru" to "Запишитесь к врачу", "kk" to "Дәрігерге жазылыңыз"),
+                diagnosis = mapOf("ru" to "Срочный диагноз", "en" to "Urgent diagnosis"),
+                action = mapOf("ru" to "Запишитесь к врачу", "en" to "Book a doctor"),
                 specialist = specialist,
                 tests = tests,
-                preparation = tests.associateWith { mapOf("ru" to "Натощак", "kk" to "Аш қарынға") },
+                preparation = tests.associateWith { mapOf("ru" to "Натощак", "en" to "On an empty stomach") },
                 clinicAction = ClinicAction.BOOK_APPOINTMENT,
                 followUpDays = 7,
             ),

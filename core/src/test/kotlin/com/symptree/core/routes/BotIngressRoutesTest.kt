@@ -89,7 +89,7 @@ class BotIngressRoutesTest {
             clinicRepo,
             slug = "ac4-welcome",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
 
         val body = """
@@ -173,6 +173,62 @@ class BotIngressRoutesTest {
             payload.contains("Да") && payload.contains("Нет"),
             "core must localize the option labels; got $payload",
         )
+    }
+
+    // ---------- Issue #49 — English tree text, and Russian as the fallback ----------
+
+    @Test
+    fun `an English session at a ru-en clinic gets the tree's English text`() = testApplication {
+        val (clinic, _) = Fixtures.fixtureClinic(
+            clinicRepo,
+            slug = "en-tree",
+            defaultLanguage = "ru",
+            allowedLanguages = listOf("ru", "en"),
+        )
+        val algorithmId = algorithmRepo.insert(simpleAlgorithm(), ingestedBy = "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+        installApp(FakeLlmRouterClient(intentResponse = IntentClassification(Intent.SYMPTOM, 0.95, null)))
+
+        val payload = complaint(clinic.slug, "tg-en-tree", languageCode = "en")
+
+        assertTrue(LANG_EN.containsMatchIn(payload), "an en Telegram user starts in English; got $payload")
+        assertTrue(payload.contains("Does it hurt now?"), "the question is in English; got $payload")
+        assertTrue(payload.contains("\"Yes\"") && payload.contains("\"No\""), "the labels are in English; got $payload")
+    }
+
+    @Test
+    fun `tree text missing in the session language falls back to Russian, not English`() = testApplication {
+        val (clinic, _) = Fixtures.fixtureClinic(
+            clinicRepo,
+            slug = "ru-fallback",
+            defaultLanguage = "en",
+            allowedLanguages = listOf("ru", "en"),
+        )
+        val q = simpleAlgorithm().nodes.getValue("q1") as QuestionNode
+        val ruOnlyQuestion = simpleAlgorithm().copy(
+            algorithmId = "fr_49_ru_only",
+            nodes = simpleAlgorithm().nodes + ("q1" to q.copy(text = mapOf("de" to "Tut es jetzt weh?", "ru" to "Болит сейчас?"))),
+        )
+        val algorithmId = algorithmRepo.insert(ruOnlyQuestion, ingestedBy = "test")
+        clinicRepo.setAlgorithmEnabled(clinic.id, algorithmId, enabled = true)
+        installApp(FakeLlmRouterClient(intentResponse = IntentClassification(Intent.SYMPTOM, 0.95, null)))
+
+        val payload = complaint(clinic.slug, "tg-ru-fallback", languageCode = "en")
+
+        assertTrue(LANG_EN.containsMatchIn(payload), "the session is English; got $payload")
+        assertTrue(payload.contains("Болит сейчас?"), "the missing English text falls back to Russian; got $payload")
+    }
+
+    private val LANG_EN = Regex("\"lang\"\\s*:\\s*\"en\"")
+
+    private suspend fun ApplicationTestBuilder.complaint(slug: String, userId: String, languageCode: String): String {
+        val response = client.post("/api/v1/clinics/$slug/bot/ingress") {
+            contentType(ContentType.Application.Json)
+            header("X-API-Key", "bot_test")
+            setBody("""{"user":{"platform":"TELEGRAM","id":"$userId","languageCode":"$languageCode"},"text":"headache"}""")
+        }
+        assertEquals(HttpStatusCode.OK, response.status)
+        return response.bodyAsText()
     }
 
     // ---------- AC-TXXAZG.1/.2 — LLM down at journey entry: TreePicker, then a button pick ----------
@@ -423,13 +479,13 @@ class BotIngressRoutesTest {
     }
 
     @Test
-    fun `chosen language persists across sessions - the picker stays Kazakh after the session ends`() = testApplication {
+    fun `chosen language persists across sessions - the picker stays English after the session ends`() = testApplication {
         installApp(FakeLlmRouterClient())
         val (clinic, _) = Fixtures.fixtureClinic(
             clinicRepo,
             slug = "lang-persist",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
 
         client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
@@ -440,7 +496,7 @@ class BotIngressRoutesTest {
         client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
             contentType(ContentType.Application.Json)
             header("X-API-Key", "bot_test")
-            setBody("""{"user":{"platform":"TELEGRAM","id":"tg-lang","languageCode":"ru"},"callbackData":"lang:kk"}""")
+            setBody("""{"user":{"platform":"TELEGRAM","id":"tg-lang","languageCode":"ru"},"callbackData":"lang:en"}""")
         }
         val active = sessionRepo.findActiveSession(clinic.id, "TELEGRAM", "tg-lang")
             ?: fail("expected an active session after the language switch")
@@ -455,8 +511,8 @@ class BotIngressRoutesTest {
         val fresh = sessionRepo.findActiveSession(clinic.id, "TELEGRAM", "tg-lang")
             ?: fail("expected a fresh active session after /language")
         assertEquals(
-            "kk", fresh.language,
-            "a new session must inherit the user's last chosen language (kk), not the Telegram locale (ru)",
+            "en", fresh.language,
+            "a new session must inherit the user's last chosen language (en), not the Telegram locale (ru)",
         )
     }
 
@@ -469,7 +525,7 @@ class BotIngressRoutesTest {
             clinicRepo,
             slug = "ac2-noauth",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
 
         val response = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
@@ -486,7 +542,7 @@ class BotIngressRoutesTest {
             clinicRepo,
             slug = "ac2-wrongauth",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
 
         val response = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
@@ -503,7 +559,7 @@ class BotIngressRoutesTest {
         algorithmId = "fr_w3w_simple",
         version = "1.0.0",
         metadata = AlgorithmMetadata(
-            name = mapOf("ru" to "Тест", "kk" to "Тест"),
+            name = mapOf("ru" to "Тест", "en" to "Test"),
             category = "general",
             ageGroup = "adult",
             estimatedTimeMinutes = 1,
@@ -512,17 +568,17 @@ class BotIngressRoutesTest {
         nodes = mapOf(
             "q1" to QuestionNode(
                 id = "q1",
-                text = mapOf("ru" to "Болит сейчас?", "kk" to "Қазір ауырады ма?"),
+                text = mapOf("ru" to "Болит сейчас?", "en" to "Does it hurt now?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "c_routine"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "c_routine"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "c_routine"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "c_routine"),
                 ),
             ),
             "c_routine" to ConclusionNode(
                 id = "c_routine",
                 urgency = Urgency.ROUTINE,
-                diagnosis = mapOf("ru" to "Нужна консультация", "kk" to "Кеңес алу керек"),
-                action = mapOf("ru" to "Запишитесь к терапевту", "kk" to "Терапевтке жазылыңыз"),
+                diagnosis = mapOf("ru" to "Нужна консультация", "en" to "A consultation is needed"),
+                action = mapOf("ru" to "Запишитесь к терапевту", "en" to "Book a therapist"),
                 specialist = "therapist",
                 clinicAction = ClinicAction.BOOK_APPOINTMENT,
                 followUpDays = 7,
@@ -534,7 +590,7 @@ class BotIngressRoutesTest {
         algorithmId = "fr_w3w_bypass",
         version = "1.0.0",
         metadata = AlgorithmMetadata(
-            name = mapOf("ru" to "Тест", "kk" to "Тест"),
+            name = mapOf("ru" to "Тест", "en" to "Test"),
             category = "general",
             ageGroup = "adult",
             estimatedTimeMinutes = 1,
@@ -543,17 +599,17 @@ class BotIngressRoutesTest {
         nodes = mapOf(
             "q1" to QuestionNode(
                 id = "q1",
-                text = mapOf("ru" to "Острая боль?", "kk" to "Қатты ауырады ма?"),
+                text = mapOf("ru" to "Острая боль?", "en" to "Is the pain sharp?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "c_emerg"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "c_emerg"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "c_emerg"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "c_emerg"),
                 ),
             ),
             "c_emerg" to ConclusionNode(
                 id = "c_emerg",
                 urgency = Urgency.EMERGENCY,
-                diagnosis = mapOf("ru" to "Экстренно", "kk" to "Шұғыл"),
-                action = mapOf("ru" to "Вызовите 103", "kk" to "103 шақырыңыз"),
+                diagnosis = mapOf("ru" to "Экстренно", "en" to "Emergency"),
+                action = mapOf("ru" to "Вызовите 103", "en" to "Call 103"),
                 specialist = null,
                 clinicAction = ClinicAction.BYPASS_APPOINTMENT,
                 followUpDays = null,

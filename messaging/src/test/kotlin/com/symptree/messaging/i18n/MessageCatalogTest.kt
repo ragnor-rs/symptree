@@ -16,17 +16,24 @@ class MessageCatalogTest {
     private val catalog = MessageCatalog.loadFromClasspath()
 
     @Test
-    fun `loads both ru and kk bundles`() {
-        assertEquals(setOf("ru", "kk"), catalog.languages(), "the unified catalog must back both languages")
+    fun `loads both ru and en bundles`() {
+        assertEquals(setOf("ru", "en"), catalog.languages(), "the unified catalog must back both languages")
     }
 
     @Test
     fun `get returns the translated string for a known key in the requested language`() {
         val ru = catalog.get("bot.welcome.menu_prompt", "ru")
-        val kk = catalog.get("bot.welcome.menu_prompt", "kk")
+        val en = catalog.get("bot.welcome.menu_prompt", "en")
         assertTrue(ru.isNotBlank() && ru != "bot.welcome.menu_prompt", "ru lookup must resolve")
-        assertTrue(kk.isNotBlank() && kk != "bot.welcome.menu_prompt", "kk lookup must resolve")
-        assertTrue(ru != kk, "ru and kk renderings must differ")
+        assertTrue(en.isNotBlank() && en != "bot.welcome.menu_prompt", "en lookup must resolve")
+        assertTrue(ru != en, "ru and en renderings must differ")
+    }
+
+    @Test
+    fun `a session still carrying kk renders in Russian`() {
+        for (key in listOf("bot.welcome.text", "bot.reminder.pre_visit_24h")) {
+            assertEquals(catalog.get(key, "ru"), catalog.get(key, "kk"), "'$key' for kk must be the Russian text")
+        }
     }
 
     @Test
@@ -50,7 +57,7 @@ class MessageCatalogTest {
             "bot.reminder.same_day",
             "bot.feedback.prompt",
         )
-        for (lang in listOf("ru", "kk")) {
+        for (lang in listOf("ru", "en")) {
             for (key in dispatchedKeys) {
                 val rendered = catalog.get(key, lang, params)
                 assertFalse(rendered.contains("{"), "rendered '$key' [$lang] leaked a token: '$rendered'")

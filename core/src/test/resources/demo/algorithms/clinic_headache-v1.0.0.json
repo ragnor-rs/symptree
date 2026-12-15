@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Головная боль",
-      "kk": "Бас ауруы"
+      "en": "Headache"
     },
     "category": "headache",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Есть ли что-то из этого: внезапная «самая сильная в жизни» боль, боль после удара головой, температура вместе с напряжением мышц шеи, слабость в руке или ноге, нарушение речи или зрения?",
-        "kk": "Мыналардың бірі бар ма: кенеттен басталған «өмірдегі ең қатты» ауырсыну, басқа соққыдан кейінгі ауырсыну, мойын бұлшықетінің қатаюымен бірге қызба, қол не аяқтың әлсіздігі, сөйлеу не көру бұзылысы?"
+        "en": "Do you have any of these: a sudden \"worst ever\" headache, pain after a blow to the head, fever together with a stiff neck, weakness in an arm or leg, trouble speaking or seeing?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_bp"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Измеряли давление во время боли? Было ли оно выше 160/100?",
-        "kk": "Ауырған кезде қан қысымын өлшедіңіз бе? Ол 160/100-ден жоғары болды ма?"
+        "en": "Did you measure your blood pressure during the headache? Was it above 160/100?"
       },
       "options": [
         {
           "value": "high",
           "label": {
             "ru": "Да, выше 160/100",
-            "kk": "Иә, 160/100-ден жоғары"
+            "en": "Yes, above 160/100"
           },
           "next": "c_bp"
         },
@@ -56,7 +56,7 @@
           "value": "normal",
           "label": {
             "ru": "Нет / не измерял(а)",
-            "kk": "Жоқ / өлшемедім"
+            "en": "No / didn't measure"
           },
           "next": "q_infect"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Есть ли температура, насморк, ломота в теле или боль в области лба и скул?",
-        "kk": "Қызба, тұмау, дененің сырқырауы немесе маңдай мен бет сүйегі тұсында ауырсыну бар ма?"
+        "en": "Do you have a fever, runny nose, body aches, or pain around the forehead and cheekbones?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_infect"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_migraine"
         }
@@ -91,14 +91,14 @@
       "type": "question",
       "text": {
         "ru": "Боль пульсирующая, чаще с одной стороны, с тошнотой или раздражением от света и звуков?",
-        "kk": "Ауырсыну соққылап, көбіне бір жақта бола ма, жүрек айнуы немесе жарық пен дыбысқа сезімталдықпен қатар жүре ме?"
+        "en": "Is the pain throbbing, usually on one side, with nausea or sensitivity to light and sound?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_migraine"
         },
@@ -106,7 +106,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_freq"
         }
@@ -116,14 +116,14 @@
       "type": "question",
       "text": {
         "ru": "Голова болит чаще 2 раз в неделю или дольше месяца?",
-        "kk": "Басыңыз аптасына 2 реттен жиі немесе бір айдан ұзақ ауыра ма?"
+        "en": "Do you get headaches more than twice a week, or have they lasted longer than a month?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_chronic"
         },
@@ -131,7 +131,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_tension"
         }
@@ -142,11 +142,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Такие признаки могут означать инсульт, кровоизлияние или менингит — это неотложное состояние.",
-        "kk": "Бұл белгілер инсульт, қан құйылу немесе менингит болуы мүмкін — бұл шұғыл жағдай."
+        "en": "These signs may mean a stroke, a brain bleed or meningitis — this is an emergency."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -160,11 +160,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Головная боль на фоне высокого давления — возможен гипертонический криз.",
-        "kk": "Жоғары қан қысымы аясындағы бас ауруы — гипертониялық криз болуы мүмкін."
+        "en": "Headache with high blood pressure — possibly a hypertensive crisis."
       },
       "action": {
         "ru": "Нужен осмотр терапевта в ближайшее время. Если давление выше 180/120 или появились боль в груди, одышка или нарушение зрения — звоните 103.",
-        "kk": "Жақын арада терапевт қарауы қажет. Қысым 180/120-дан жоғары болса немесе кеуде ауырса, ентігу не көру бұзылса — 103-ке қоңырау шалыңыз."
+        "en": "You need to see a general practitioner soon. If your blood pressure is above 180/120 or you develop chest pain, shortness of breath or vision problems — call 103."
       },
       "specialist": "therapist",
       "tests": [
@@ -176,7 +176,7 @@
       "preparation": {
         "Биохимия крови": {
           "ru": "Сдаётся натощак: последний приём пищи за 8–12 часов, воду пить можно.",
-          "kk": "Аш қарынға тапсырылады: соңғы тамақ 8–12 сағат бұрын, су ішуге болады."
+          "en": "Taken fasting: last meal 8–12 hours before; you may drink water."
         }
       },
       "clinic_action": "book_appointment",
@@ -187,11 +187,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Похоже на головную боль при простуде или синусите.",
-        "kk": "Суық тию немесе синусит кезіндегі бас ауруына ұқсайды."
+        "en": "Looks like a headache from a cold or sinusitis."
       },
       "action": {
         "ru": "Запишитесь к терапевту. Пейте больше жидкости; при температуре можно принять парацетамол.",
-        "kk": "Терапевтке жазылыңыз. Сұйықтықты көбірек ішіңіз; қызба болса, парацетамол қабылдауға болады."
+        "en": "Book a visit with a general practitioner. Drink plenty of fluids; for fever you can take paracetamol."
       },
       "specialist": "therapist",
       "tests": [
@@ -207,11 +207,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Признаки похожи на мигрень.",
-        "kk": "Белгілер мигреньге ұқсайды."
+        "en": "The signs look like migraine."
       },
       "action": {
         "ru": "Запишитесь к неврологу, чтобы подобрать лечение. Ведите дневник приступов: когда начались, что провоцирует, что помогает.",
-        "kk": "Емді таңдау үшін невропатологқа жазылыңыз. Ұстамалар күнделігін жүргізіңіз: қашан басталды, не қоздырады, не көмектеседі."
+        "en": "Book a visit with a neurologist to find the right treatment. Keep a headache diary: when attacks start, what triggers them, what helps."
       },
       "specialist": "neurologist",
       "tests": [],
@@ -225,11 +225,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Частые или затяжные головные боли требуют обследования.",
-        "kk": "Жиі немесе ұзаққа созылған бас ауруы тексеруді қажет етеді."
+        "en": "Frequent or long-lasting headaches need to be investigated."
       },
       "action": {
         "ru": "Запишитесь к неврологу. Не принимайте обезболивающие чаще 10 дней в месяц — это само по себе может усиливать боль.",
-        "kk": "Невропатологқа жазылыңыз. Ауырсынуды басатын дәріні айына 10 күннен жиі ішпеңіз — бұл ауырсынуды күшейтуі мүмкін."
+        "en": "Book a visit with a neurologist. Do not take painkillers on more than 10 days a month — that alone can make headaches worse."
       },
       "specialist": "neurologist",
       "tests": [],
@@ -243,11 +243,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на головную боль напряжения (стресс, усталость, долгая работа за экраном).",
-        "kk": "Кернеу бас ауруына ұқсайды (стресс, шаршау, экран алдында ұзақ жұмыс)."
+        "en": "Looks like a tension headache (stress, tiredness, long hours at a screen)."
       },
       "action": {
         "ru": "Отдохните, проветрите помещение, выпейте воды, сделайте перерыв от экрана. Можно принять ибупрофен или парацетамол. Если боль не проходит 3 дня — запишитесь к врачу.",
-        "kk": "Демалыңыз, бөлмені желдетіңіз, су ішіңіз, экраннан үзіліс жасаңыз. Ибупрофен немесе парацетамол қабылдауға болады. Ауырсыну 3 күнде басылмаса — дәрігерге жазылыңыз."
+        "en": "Rest, air the room, drink some water and take a break from screens. You can take ibuprofen or paracetamol. If the pain lasts 3 days — book a visit with a doctor."
       },
       "specialist": null,
       "tests": [],

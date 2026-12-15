@@ -501,5 +501,6 @@ private fun LlmRejectedException.Reason.toWire(): RejectReason = when (this) {
 private fun List<PromptOption>.toOptionDtos(lang: String): List<OptionDto> =
     map { OptionDto(value = it.value, label = localize(it.label, lang)) }
 
+/** Algorithm-authored multilingual text → the session language, falling back to Russian, then to any text. */
 private fun localize(map: Map<String, String>, lang: String): String =
-    map[lang] ?: map["en"] ?: map.values.firstOrNull() ?: ""
+    map[lang] ?: map["ru"] ?: map.values.firstOrNull() ?: ""

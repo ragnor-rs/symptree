@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Кашель и температура",
-      "kk": "Жөтел және қызба"
+      "en": "Cough and fever"
     },
     "category": "respiratory",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Есть одышка в покое, синеватые губы, спутанность сознания или боль в груди при дыхании с высокой температурой?",
-        "kk": "Тыныштықта ентігу, ерннің көгеруі, сананың шатасуы немесе жоғары қызумен дем алғанда кеуде ауыруы бар ма?"
+        "en": "Are you short of breath at rest, are your lips bluish, are you confused, or do you have chest pain on breathing with a high fever?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_pneumonia"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Температура выше 38 °C держится больше 3 дней или вернулась после улучшения?",
-        "kk": "38 °C-тан жоғары қызу 3 күннен артық сақталып тұр ма немесе жақсарғаннан кейін қайта көтерілді ме?"
+        "en": "Has a temperature above 38 °C lasted more than 3 days, or come back after you got better?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_pneumonia"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_long"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Кашель длится дольше 3 недель?",
-        "kk": "Жөтел 3 аптадан ұзақ созылып жүр ме?"
+        "en": "Has the cough lasted longer than 3 weeks?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_long"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "c_viral"
         }
@@ -92,11 +92,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть тяжёлая пневмония или дыхательная недостаточность.",
-        "kk": "Бұл ауыр пневмония немесе тыныс жетіспеушілігі болуы мүмкін."
+        "en": "This may be severe pneumonia or respiratory failure."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -110,11 +110,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Длительная высокая температура с кашлем — нужно исключить пневмонию.",
-        "kk": "Жөтелмен бірге ұзаққа созылған жоғары қызу — пневмонияны жоққа шығару керек."
+        "en": "A prolonged high fever with a cough — pneumonia needs to be ruled out."
       },
       "action": {
         "ru": "Нужен осмотр терапевта сегодня или завтра. Пейте больше жидкости.",
-        "kk": "Бүгін не ертең терапевт қарауы қажет. Сұйықтықты көбірек ішіңіз."
+        "en": "You need to see a general practitioner today or tomorrow. Drink plenty of fluids."
       },
       "specialist": "therapist",
       "tests": [
@@ -132,11 +132,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Кашель дольше 3 недель требует обследования лёгких.",
-        "kk": "3 аптадан ұзақ жөтел өкпені тексеруді қажет етеді."
+        "en": "A cough lasting more than 3 weeks needs a lung check-up."
       },
       "action": {
         "ru": "Запишитесь к терапевту. Если курите — это хороший момент бросить.",
-        "kk": "Терапевтке жазылыңыз. Темекі шегетін болсаңыз — тастауға жақсы сәт."
+        "en": "Book a visit with a general practitioner. If you smoke, this is a good moment to quit."
       },
       "specialist": "therapist",
       "tests": [
@@ -153,11 +153,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на ОРВИ — обычно проходит за 7–10 дней.",
-        "kk": "ЖРВИ-ге ұқсайды — әдетте 7–10 күнде басылады."
+        "en": "Looks like a common cold (viral respiratory infection) — it usually clears up in 7–10 days."
       },
       "action": {
         "ru": "Отдых, тёплое питьё, при температуре — парацетамол, от кашля — средства из аптеки по совету фармацевта. Если станет хуже или температура держится больше 3 дней — запишитесь к врачу.",
-        "kk": "Демалыс, жылы сусын, қызба болса — парацетамол, жөтелге — фармацевт кеңесімен дәріхана құралдары. Нашарласа немесе қызу 3 күннен ұзақ болса — дәрігерге жазылыңыз."
+        "en": "Rest, warm drinks, paracetamol for fever, and a cough remedy from the pharmacy on the pharmacist's advice. If you get worse or the fever lasts more than 3 days — book a visit with a doctor."
       },
       "specialist": null,
       "tests": [],

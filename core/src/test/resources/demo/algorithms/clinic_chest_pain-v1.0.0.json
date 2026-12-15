@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Боль в груди",
-      "kk": "Кеуде ауруы"
+      "en": "Chest pain"
     },
     "category": "chest",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Давящая или сжимающая боль дольше 5 минут, отдаёт в руку, челюсть или спину, с потливостью, одышкой или слабостью?",
-        "kk": "5 минуттан ұзақ басатын не қысатын ауырсыну, қолға, жаққа не арқаға тарай ма, тершеңдік, ентігу не әлсіздікпен бе?"
+        "en": "Pressing or squeezing pain for more than 5 minutes, spreading to the arm, jaw or back, with sweating, shortness of breath or weakness?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg_heart"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_pe"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Внезапная одышка или боль при вдохе после долгой поездки, операции или с отёком одной ноги?",
-        "kk": "Ұзақ сапардан, операциядан кейін немесе бір аяқтың ісінуімен кенеттен ентігу не дем алғанда ауырсыну пайда болды ма?"
+        "en": "Sudden shortness of breath or pain on breathing in after a long journey or surgery, or with swelling of one leg?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg_pe"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_exert"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Боль появляется при ходьбе, подъёме по лестнице или нагрузке и проходит в покое?",
-        "kk": "Ауырсыну жүргенде, баспалдақпен көтерілгенде не жүктемеде пайда болып, тыныштықта баса ма?"
+        "en": "Does the pain come on when walking, climbing stairs or exerting yourself, and ease at rest?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_angina"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_type"
         }
@@ -91,14 +91,14 @@
       "type": "question",
       "text": {
         "ru": "На что больше похожа боль?",
-        "kk": "Ауырсыну неге көбірек ұқсайды?"
+        "en": "What is the pain most like?"
       },
       "options": [
         {
           "value": "touch",
           "label": {
             "ru": "Усиливается при нажатии на грудь или поворотах",
-            "kk": "Кеудені басқанда не бұрылғанда күшейеді"
+            "en": "Worse when pressing on the chest or turning"
           },
           "next": "c_msk"
         },
@@ -106,7 +106,7 @@
           "value": "burn",
           "label": {
             "ru": "Жжение за грудиной после еды или лёжа",
-            "kk": "Тамақтан кейін не жатқанда төс артында күйдіреді"
+            "en": "Burning behind the breastbone after eating or lying down"
           },
           "next": "c_gerd"
         },
@@ -114,7 +114,7 @@
           "value": "other",
           "label": {
             "ru": "Ни то, ни другое",
-            "kk": "Ешқайсысы емес"
+            "en": "Neither"
           },
           "next": "c_unclear"
         }
@@ -125,11 +125,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть инфаркт миокарда.",
-        "kk": "Бұл миокард инфарктісі болуы мүмкін."
+        "en": "This may be a heart attack."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -143,11 +143,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть тромбоэмболия лёгочной артерии.",
-        "kk": "Бұл өкпе артериясының тромбоэмболиясы болуы мүмкін."
+        "en": "This may be a pulmonary embolism."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -161,11 +161,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Боль при нагрузке может быть стенокардией — сердцу не хватает кислорода.",
-        "kk": "Жүктеме кезіндегі ауырсыну стенокардия болуы мүмкін — жүрекке оттегі жетіспейді."
+        "en": "Pain on exertion may be angina — the heart is not getting enough oxygen."
       },
       "action": {
         "ru": "Нужен осмотр кардиолога в ближайшие дни. До приёма избегайте больших нагрузок. Если боль появится в покое или не пройдёт за 5 минут — звоните 103.",
-        "kk": "Жақын күндері кардиолог қарауы қажет. Қабылдауға дейін ауыр жүктемеден аулақ болыңыз. Ауырсыну тыныштықта пайда болса не 5 минутта басылмаса — 103-ке қоңырау шалыңыз."
+        "en": "You need to see a cardiologist in the next few days. Avoid heavy exertion until then. If the pain comes on at rest or does not ease within 5 minutes — call 103."
       },
       "specialist": "cardiologist",
       "tests": [
@@ -177,11 +177,11 @@
       "preparation": {
         "Липидный профиль": {
           "ru": "Сдаётся натощак: последний приём пищи за 8–12 часов, воду пить можно.",
-          "kk": "Аш қарынға тапсырылады: соңғы тамақ 8–12 сағат бұрын, су ішуге болады."
+          "en": "Taken fasting: last meal 8–12 hours before; you may drink water."
         },
         "Глюкоза крови": {
           "ru": "Сдаётся натощак: последний приём пищи за 8–12 часов, воду пить можно.",
-          "kk": "Аш қарынға тапсырылады: соңғы тамақ 8–12 сағат бұрын, су ішуге болады."
+          "en": "Taken fasting: last meal 8–12 hours before; you may drink water."
         }
       },
       "clinic_action": "book_appointment",
@@ -192,11 +192,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Похоже на боль в мышцах или межрёберных суставах — обычно не опасна.",
-        "kk": "Бұлшықет немесе қабырға аралық буын ауруына ұқсайды — әдетте қауіпті емес."
+        "en": "Looks like pain in the chest-wall muscles or rib joints — usually not dangerous."
       },
       "action": {
         "ru": "Запишитесь к терапевту, чтобы исключить другие причины. Можно принять ибупрофен, избегайте резких движений.",
-        "kk": "Басқа себептерді жоққа шығару үшін терапевтке жазылыңыз. Ибупрофен қабылдауға болады, кенет қимылдардан сақтаныңыз."
+        "en": "Book a visit with a general practitioner to rule out other causes. You can take ibuprofen; avoid sudden movements."
       },
       "specialist": "therapist",
       "tests": [
@@ -212,11 +212,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Похоже на изжогу (гастроэзофагеальный рефлюкс).",
-        "kk": "Қыжылға (гастроэзофагеальды рефлюкс) ұқсайды."
+        "en": "Looks like heartburn (gastro-oesophageal reflux)."
       },
       "action": {
         "ru": "Запишитесь к гастроэнтерологу. Не ешьте за 3 часа до сна, приподнимите изголовье, ограничьте кофе, алкоголь и жирное.",
-        "kk": "Гастроэнтерологқа жазылыңыз. Ұйықтардан 3 сағат бұрын тамақ ішпеңіз, басыңызды биік қойыңыз, кофе, алкоголь мен майлы тағамды азайтыңыз."
+        "en": "Book a visit with a gastroenterologist. Do not eat within 3 hours of bedtime, raise the head of your bed, and cut down on coffee, alcohol and fatty food."
       },
       "specialist": "gastroenterologist",
       "tests": [],
@@ -230,11 +230,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Причина боли в груди неясна — её нужно выяснить.",
-        "kk": "Кеуде ауруының себебі белгісіз — оны анықтау керек."
+        "en": "The cause of the chest pain is unclear — it needs to be found."
       },
       "action": {
         "ru": "Запишитесь к терапевту в ближайшие дни. При усилении боли, одышке или слабости — звоните 103.",
-        "kk": "Жақын күндері терапевтке жазылыңыз. Ауырсыну күшейсе, ентігу не әлсіздік болса — 103-ке қоңырау шалыңыз."
+        "en": "Book a visit with a general practitioner in the next few days. If the pain gets worse, or you feel short of breath or weak — call 103."
       },
       "specialist": "therapist",
       "tests": [

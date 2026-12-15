@@ -63,7 +63,7 @@ class MessageCatalog(
     companion object {
         private const val FALLBACK_LANG = "ru"
 
-        private val SUPPORTED_LANGS = listOf("ru", "kk")
+        private val SUPPORTED_LANGS = listOf("ru", "en")
 
         private val mapSerializer = MapSerializer(String.serializer(), String.serializer())
 

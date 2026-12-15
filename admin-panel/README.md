@@ -54,7 +54,7 @@ deployment topology is recorded in `specs/technical-spec.md`). The Gradle wiring
 
 The backend emits **semantic DTOs only** (FR-VWRNDR): urgency / clinic-action / specialist
 as codes, plus algorithm-authored text already localized to the session language. The SPA
-owns **all chrome localization** (RU + KK bundles in `src/i18n/`) and renders algorithm/LLM
+owns **all chrome localization** (RU + EN bundles in `src/i18n/`) and renders algorithm/LLM
 text verbatim. The SPA never sends a `clinic_id` — the server derives it from the bearer
 token (AC-XKH348.8).
 
@@ -64,7 +64,7 @@ token (AC-XKH348.8).
 src/
 ├── api/         # ApiClient (token attach + 401→login) + wire types
 ├── auth/        # in-memory token + AuthProvider
-├── i18n/        # ru/kk catalog + provider (compile-time + runtime parity)
+├── i18n/        # ru/en catalog + provider (compile-time + runtime parity)
 ├── components/  # Layout, UrgencyBadge, ConfirmDialog
 ├── lib/         # pure helpers: schedule validation, formatting
 └── pages/       # Login, Doctors, ScheduleEditor, Sessions, SessionDetail, Bookings
@@ -78,7 +78,7 @@ src/
 
 ## Manual smoke checklist (before pilot)
 
-Run against a local `core` with a seeded clinic + admin, in **both RU and KK**:
+Run against a local `core` with a seeded clinic + admin, in **both RU and EN**:
 
 1. **Login** — wrong password → error; correct → lands on Doctors.
 2. **Doctors** — create a doctor (specialist codes come from the API dropdown); edit it;
@@ -89,5 +89,5 @@ Run against a local `core` with a seeded clinic + admin, in **both RU and KK**:
    specialist, diagnosis, tests + prep) render; an un-concluded session shows the placeholder.
 5. **Bookings** — list shows doctor/slot/status/feedback; cancel a confirmed booking with a
    reason → it leaves the confirmed set; re-cancel is rejected.
-6. **Language** — toggle RU↔KK; the choice persists across reload; no Cyrillic chrome is
+6. **Language** — toggle RU↔EN; the choice persists across reload; no Cyrillic chrome is
    hardcoded (all from the bundle).

@@ -8,8 +8,8 @@ import kotlin.test.assertTrue
 class SignInTextsTest {
 
     @Test
-    fun `ru, kk and en each name the clinic and the mail carries the link`() {
-        for (lang in listOf("ru", "kk", "en")) {
+    fun `ru and en each name the clinic and the mail carries the link`() {
+        for (lang in listOf("ru", "en")) {
             val t = SignInTexts.forLanguage(lang)
             assertTrue("{clinic}" in t.mailSubject, "$lang subject names the clinic")
             assertTrue("{clinic}" in t.mailBody && "{link}" in t.mailBody, "$lang body names the clinic and the link")
@@ -25,5 +25,10 @@ class SignInTextsTest {
     @Test
     fun `a language with no texts falls back to Russian`() {
         assertEquals(SignInTexts.forLanguage("ru"), SignInTexts.forLanguage("uz"))
+    }
+
+    @Test
+    fun `kk has no texts of its own and gets Russian`() {
+        assertEquals(SignInTexts.forLanguage("ru"), SignInTexts.forLanguage("kk"))
     }
 }

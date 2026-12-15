@@ -88,13 +88,13 @@ class SessionServiceTest {
         val (clinic, _) = Fixtures.fixtureClinic(
             clinicRepo,
             slug = "ac2-default-lang",
-            defaultLanguage = "kk",
-            allowedLanguages = listOf("kk", "ru"),
+            defaultLanguage = "en",
+            allowedLanguages = listOf("en", "ru"),
         )
         val service = newService()
 
         val session = service.startOrResume(clinic.id, "telegram", "tg-3", languageHint = null)
-        assertEquals("kk", session.language)
+        assertEquals("en", session.language)
     }
 
     @Test
@@ -119,16 +119,16 @@ class SessionServiceTest {
             clinicRepo,
             slug = "ac3-ok",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
         val service = newService()
         val session = service.startOrResume(clinic.id, "telegram", "tg-5", languageHint = "ru")
 
-        service.setLanguage(session.id, "kk")
+        service.setLanguage(session.id, "en")
 
         val reloaded = sessionRepo.findById(session.id)
         assertNotNull(reloaded)
-        assertEquals("kk", reloaded.language)
+        assertEquals("en", reloaded.language)
         // history must include an audit turn — assert at least one entry exists.
         assertTrue(reloaded.history.size >= 1, "expected an audit turn appended to history; got ${reloaded.history}")
     }
@@ -139,7 +139,7 @@ class SessionServiceTest {
             clinicRepo,
             slug = "ac3-reject",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
         val service = newService()
         val session = service.startOrResume(clinic.id, "telegram", "tg-6", languageHint = "ru")
@@ -148,7 +148,7 @@ class SessionServiceTest {
             fail("expected LanguageNotAllowedException")
         } catch (e: LanguageNotAllowedException) {
             assertEquals("tr", e.language)
-            assertTrue(e.allowed.containsAll(setOf("ru", "kk")))
+            assertTrue(e.allowed.containsAll(setOf("ru", "en")))
         }
         // language must not have been changed
         val reloaded = sessionRepo.findById(session.id)
@@ -368,7 +368,7 @@ class SessionServiceTest {
         val offered = (result as StepResult.TreePickerPrompt).trees
         assertEquals(setOf(enabledA, enabledB), offered.map { it.algorithmId }.toSet(), "exactly the enabled trees")
         assertTrue(disabled !in offered.map { it.algorithmId }, "a tree the clinic has not enabled is never offered")
-        assertEquals(mapOf("ru" to "Тест", "kk" to "Тест"), offered.first().name, "each tree carries its name")
+        assertEquals(mapOf("ru" to "Тест", "en" to "Test"), offered.first().name, "each tree carries its name")
         assertEquals(1, sickLlm.classifyIntentCallCount, "LLM must not be retried within a single request")
         val reloaded = sessionRepo.findById(session.id) ?: fail("session must persist")
         assertEquals(null, reloaded.currentAlgorithmId, "no tree is pinned until the patient picks one")
@@ -511,21 +511,21 @@ class SessionServiceTest {
             defaultLanguage = "ru",
             allowedLanguages = listOf("ru"),
         )
-        // clinic_b allows kk; the cross-clinic check must read the OWNING clinic's allowed_languages.
+        // clinic_b allows en; the cross-clinic check must read the OWNING clinic's allowed_languages.
         Fixtures.fixtureClinic(
             clinicRepo,
             slug = "tenant-iso-b",
-            defaultLanguage = "kk",
-            allowedLanguages = listOf("ru", "kk"),
+            defaultLanguage = "en",
+            allowedLanguages = listOf("ru", "en"),
         )
         val service = newService()
         val sessionA = service.startOrResume(clinicA.id, "telegram", "tg-iso", languageHint = "ru")
 
         try {
-            service.setLanguage(sessionA.id, "kk")
-            fail("expected LanguageNotAllowedException — clinic_a does not allow kk")
+            service.setLanguage(sessionA.id, "en")
+            fail("expected LanguageNotAllowedException — clinic_a does not allow en")
         } catch (e: LanguageNotAllowedException) {
-            assertEquals("kk", e.language)
+            assertEquals("en", e.language)
             assertEquals(listOf("ru"), e.allowed)
         }
         Unit

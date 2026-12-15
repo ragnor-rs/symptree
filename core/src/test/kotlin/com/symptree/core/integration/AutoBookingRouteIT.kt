@@ -94,15 +94,15 @@ class AutoBookingRouteIT {
         """
         {
           "algorithm_id": "book_test", "version": "1.0.0",
-          "metadata": {"name": {"ru": "Запись", "kk": "Жазылу"}, "category": "general",
+          "metadata": {"name": {"ru": "Запись", "en": "Booking"}, "category": "general",
                        "age_group": "adult", "estimated_time_minutes": 1},
           "entry_point": "q1",
           "nodes": {
-            "q1": {"type": "question", "text": {"ru": "Записать вас к терапевту?", "kk": "Терапевтке жазайын ба?"},
-                   "options": [{"value": "yes", "label": {"ru": "Да", "kk": "Иә"}, "next": "book"}]},
+            "q1": {"type": "question", "text": {"ru": "Записать вас к терапевту?", "en": "Shall I book you with a therapist?"},
+                   "options": [{"value": "yes", "label": {"ru": "Да", "en": "Yes"}, "next": "book"}]},
             "book": {"type": "conclusion", "urgency": "routine",
-                     "diagnosis": {"ru": "Нужна консультация терапевта", "kk": "Терапевт кеңесі қажет"},
-                     "action": {"ru": "Запишитесь к терапевту", "kk": "Терапевтке жазылыңыз"},
+                     "diagnosis": {"ru": "Нужна консультация терапевта", "en": "A therapist consultation is needed"},
+                     "action": {"ru": "Запишитесь к терапевту", "en": "Book a therapist"},
                      "specialist": "therapist", "tests": [], "additional_tests": [], "preparation": {},
                      "clinic_action": "book_appointment", "follow_up_days": null}
           }
@@ -157,8 +157,12 @@ class AutoBookingRouteIT {
         }
     }
 
-    private suspend fun ApplicationTestBuilder.send(userId: String, text: String? = null, cb: String? = null): String =
-        sendAs("TELEGRAM", userId, patientToken = null, text = text, cb = cb)
+    private suspend fun ApplicationTestBuilder.send(
+        userId: String,
+        text: String? = null,
+        cb: String? = null,
+        lang: String = "ru",
+    ): String = sendAs("TELEGRAM", userId, patientToken = null, text = text, cb = cb, lang = lang)
 
     private suspend fun ApplicationTestBuilder.sendAs(
         platform: String,
@@ -166,10 +170,11 @@ class AutoBookingRouteIT {
         patientToken: String?,
         text: String? = null,
         cb: String? = null,
+        lang: String = "ru",
     ): String {
         val body = buildString {
             append("""{"user":{"platform":"""").append(platform).append("""","id":"""")
-            append(userId).append("""","languageCode":"ru"}""")
+            append(userId).append("""","languageCode":"""").append(lang).append(""""}""")
             if (text != null) append(""","text":"""").append(text).append('"')
             if (cb != null) append(""","callbackData":"""").append(cb).append('"')
             append('}')
@@ -227,6 +232,21 @@ class AutoBookingRouteIT {
         assertEquals(setOf("pre_visit_24h", "post_visit_feedback"), reminderKinds.toSet())
         assertNull(pendingRepo.find(clinicId, sessionId), "pending row cleared after confirm")
         assertNull(sessionRepo.findActiveSession(clinicId, "TELEGRAM", "tg-bk"), "session concluded after confirm")
+    }
+
+    @Test
+    fun `an English patient walks to a booking in English`() = testApplication {
+        seedDoctor("doc-a", "Dr Ivanova")
+        installApp()
+
+        send("tg-bk-en", text = "book me in", lang = "en")
+        val proposal = send("tg-bk-en", text = "yes", lang = "en")
+        assertTrue(proposal.contains("ConfirmSlot"), "auto-assign must emit a ConfirmSlot outcome; got $proposal")
+        assertTrue(LANG_EN.containsMatchIn(proposal), "the proposal is in the English session; got $proposal")
+
+        val confirmed = send("tg-bk-en", cb = "booking:confirm", lang = "en")
+        assertTrue(confirmed.contains("BookingConfirmed"), "got $confirmed")
+        assertTrue(LANG_EN.containsMatchIn(confirmed), "the confirmation is in the English session; got $confirmed")
     }
 
     @Test
@@ -293,4 +313,8 @@ class AutoBookingRouteIT {
                 ps.executeQuery().use { rs -> rs.next(); rs.getInt(1) }
             }
         }
+
+    private companion object {
+        val LANG_EN = Regex("\"lang\"\\s*:\\s*\"en\"")
+    }
 }

@@ -413,14 +413,14 @@ class ConsentIngressTest {
         val clinic = clinicWithTree("consent-lang")
         installApp()
 
-        assertEquals(listOf("LanguagePicker"), turn(clinic, "tg-kk", text = "/language").outcomeTypes())
-        val switched = turn(clinic, "tg-kk", callback = "lang:kk")
+        assertEquals(listOf("LanguagePicker"), turn(clinic, "tg-en", text = "/language").outcomeTypes())
+        val switched = turn(clinic, "tg-en", callback = "lang:en")
 
         assertEquals(listOf("LanguageChanged", "ConsentRequest"), switched.outcomeTypes())
-        assertEquals("kk", switched.lang())
-        val next = turn(clinic, "tg-kk", text = "бас ауырады")
+        assertEquals("en", switched.lang())
+        val next = turn(clinic, "tg-en", text = "my head hurts")
         assertEquals(listOf("ConsentRequest"), next.outcomeTypes())
-        assertEquals("kk", next.lang(), "the request stays in the chosen language")
+        assertEquals("en", next.lang(), "the request stays in the chosen language")
     }
 
     @Test
@@ -434,7 +434,7 @@ class ConsentIngressTest {
         val smuggled = turn(clinic, "tg-old", text = "/language", callback = "booking:confirm")
         assertEquals(listOf("ConsentRequest"), smuggled.outcomeTypes(), "a booking callback is not a language turn")
 
-        val tap = turn(clinic, "tg-old", callback = "lang:kk")
+        val tap = turn(clinic, "tg-old", callback = "lang:en")
         assertEquals(listOf("LanguageChanged", "ConsentRequest"), tap.outcomeTypes())
 
         assertNotNull(pendingRepo.find(clinic.id, sessionId), "the held slot was neither confirmed nor shown")
@@ -510,7 +510,7 @@ class ConsentIngressTest {
         algorithmId = "consent_simple",
         version = "1.0.0",
         metadata = AlgorithmMetadata(
-            name = mapOf("ru" to "Тест", "kk" to "Тест"),
+            name = mapOf("ru" to "Тест", "en" to "Test"),
             category = "general",
             ageGroup = "adult",
             estimatedTimeMinutes = 1,
@@ -519,17 +519,17 @@ class ConsentIngressTest {
         nodes = mapOf(
             "q1" to QuestionNode(
                 id = "q1",
-                text = mapOf("ru" to "Болит сейчас?", "kk" to "Қазір ауырады ма?"),
+                text = mapOf("ru" to "Болит сейчас?", "en" to "Does it hurt now?"),
                 options = listOf(
-                    Option("yes", mapOf("ru" to "Да", "kk" to "Иә"), next = "c1"),
-                    Option("no", mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "c1"),
+                    Option("yes", mapOf("ru" to "Да", "en" to "Yes"), next = "c1"),
+                    Option("no", mapOf("ru" to "Нет", "en" to "No"), next = "c1"),
                 ),
             ),
             "c1" to ConclusionNode(
                 id = "c1",
                 urgency = Urgency.ROUTINE,
-                diagnosis = mapOf("ru" to "Нужна консультация", "kk" to "Кеңес алу керек"),
-                action = mapOf("ru" to "Запишитесь к терапевту", "kk" to "Терапевтке жазылыңыз"),
+                diagnosis = mapOf("ru" to "Нужна консультация", "en" to "A consultation is needed"),
+                action = mapOf("ru" to "Запишитесь к терапевту", "en" to "Book a therapist"),
                 specialist = "therapist",
                 clinicAction = ClinicAction.RECOMMEND_SELF_CARE,
                 followUpDays = 7,

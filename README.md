@@ -82,7 +82,7 @@ docker compose up -d postgres
 curl -X POST http://localhost:8080/api/v1/clinics \
   -H "X-API-Key: $PLATFORM_ADMIN_API_KEY" -H 'Content-Type: application/json' \
   -d '{"slug":"demo-clinic","name":"Demo Clinic","default_language":"ru",
-       "allowed_languages":["ru","kk"],"admin_email":"admin@demo.test"}'
+       "allowed_languages":["ru","en"],"admin_email":"admin@demo.test"}'
 
 #    A new clinic has no tree enabled. Enable the demo tree for it:
 curl -X POST http://localhost:8080/api/v1/clinics/demo-clinic/algorithms/symptom_demo_adult/enable \
@@ -140,7 +140,7 @@ For a demo worth clicking through, seed the local stack (once it is up):
 ```
 
 It creates the bot's clinic (`CLINIC_SLUG`) if missing and prints its one-time
-admin password, loads eight symptom trees in RU + KK (headache, sore throat,
+admin password, loads eight symptom trees in RU + EN (headache, sore throat,
 chest pain, abdominal pain, back pain, cough and fever, rash, palpitations and
 blood pressure), disables the placeholder tree, sets Almaty time with a
 2-hour minimum booking lead, and adds eight doctors covering every specialist
@@ -189,7 +189,7 @@ bot › Готово! Вы записаны к Демо Невролог на 21
 ```
 
 Switching language mid-session with `/language` re-renders the same tree in
-Kazakh — the tree carries `{ru, kk}` text per node, and the bot chrome comes
+English — the tree carries `{ru, en}` text per node, and the bot chrome comes
 from `messaging/src/main/resources/i18n/`. Urgency drives the outcome: an
 `emergency` conclusion skips booking entirely and tells the patient to seek
 immediate care; `self_care` and `pharmacy` conclusions offer no appointment.

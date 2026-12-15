@@ -327,7 +327,7 @@ private const val DEFAULT_MIN_LEAD_HOURS = 24
 private const val MIN_LEAD_HOURS_MAX = 168
 
 // The platform-supported language set; allowed_languages must be a subset of this.
-private val SUPPORTED_LANGUAGES = setOf("ru", "kk")
+private val SUPPORTED_LANGUAGES = setOf("ru", "en")
 
 /**
  * Mounts the clinic-admin panel REST surface under `/api/v1/admin` (FR-MG7TSR).
@@ -867,9 +867,9 @@ private fun mergeSettingsIntoConfig(base: JsonObject, req: ClinicSettingsUpdateR
     }
 }
 
-/** Algorithm-authored multilingual text → the session language, with `en`/first-value fallback. */
+/** Algorithm-authored multilingual text → the session language, falling back to Russian, then to any text. */
 private fun localize(map: Map<String, String>, lang: String): String =
-    map[lang] ?: map["en"] ?: map.values.firstOrNull() ?: ""
+    map[lang] ?: map["ru"] ?: map.values.firstOrNull() ?: ""
 
 /**
  * Re-reads the `{id}` session scoped to the token's clinic for the DETAIL

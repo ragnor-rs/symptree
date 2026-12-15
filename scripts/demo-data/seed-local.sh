@@ -32,7 +32,7 @@ curl -sf "$CORE/health" >/dev/null || { echo "core is not answering at $CORE —
 status=$(curl -s -o /dev/null -w '%{http_code}' "$CORE/api/v1/clinics/$SLUG" -H "X-API-Key: $PLATFORM_ADMIN_API_KEY")
 PASSWORD="${DEMO_ADMIN_PASSWORD:-}"
 if [ "$status" = 404 ]; then
-    body=$(printf '{"slug":"%s","name":"Demo Clinic","default_language":"ru","allowed_languages":["ru","kk"],"admin_email":"%s"}' "$SLUG" "$ADMIN_EMAIL")
+    body=$(printf '{"slug":"%s","name":"Demo Clinic","default_language":"ru","allowed_languages":["ru","en"],"admin_email":"%s"}' "$SLUG" "$ADMIN_EMAIL")
     PASSWORD=$(curl -sf -X POST "$CORE/api/v1/clinics" -H "X-API-Key: $PLATFORM_ADMIN_API_KEY" \
         -H 'Content-Type: application/json' -d "$body" | json 'd["admin"]["temp_password"]')
     echo "clinic '$SLUG' created — admin login: clinic=$SLUG email=$ADMIN_EMAIL password=$PASSWORD"
@@ -72,7 +72,7 @@ AUTH="Authorization: Bearer $TOKEN"
 API="$CORE/api/v1/admin"
 
 curl -sf -o /dev/null -X PUT "$API/clinic-settings" -H "$AUTH" -H 'Content-Type: application/json' \
-    -d '{"timezone":"Asia/Almaty","min_lead_hours":2,"first_day_of_week":1,"default_language":"ru","allowed_languages":["ru","kk"]}'
+    -d '{"timezone":"Asia/Almaty","min_lead_hours":2,"first_day_of_week":1,"default_language":"ru","allowed_languages":["ru","en"]}'
 echo "settings: Asia/Almaty, min lead 2h"
 
 existing=$(curl -sf "$API/doctors" -H "$AUTH" | json 'len(d)')

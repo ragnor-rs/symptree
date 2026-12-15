@@ -4,7 +4,7 @@
   "metadata": {
     "name": {
       "ru": "Боль в спине",
-      "kk": "Арқа ауруы"
+      "en": "Back pain"
     },
     "category": "back",
     "age_group": "adult",
@@ -16,14 +16,14 @@
       "type": "question",
       "text": {
         "ru": "Есть ли онемение в паху, потеря контроля над мочеиспусканием или стулом, нарастающая слабость в ногах?",
-        "kk": "Шап тұсында ұю, зәр шығару не нәжіс шығаруды бақылай алмау, аяқтағы күшейіп бара жатқан әлсіздік бар ма?"
+        "en": "Do you have numbness in the groin, loss of bladder or bowel control, or increasing weakness in your legs?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_emerg"
         },
@@ -31,7 +31,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_kidney"
         }
@@ -41,14 +41,14 @@
       "type": "question",
       "text": {
         "ru": "Есть температура, боль сбоку в пояснице или жжение при мочеиспускании?",
-        "kk": "Қызба, белдің бүйірінде ауырсыну немесе зәр шығарғанда ашу бар ма?"
+        "en": "Do you have a fever, pain in the side of your lower back, or burning when you pass urine?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_kidney"
         },
@@ -56,7 +56,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_sciatica"
         }
@@ -66,14 +66,14 @@
       "type": "question",
       "text": {
         "ru": "Боль отдаёт в ногу ниже колена, есть онемение или покалывание в ноге?",
-        "kk": "Ауырсыну аяққа тізеден төмен тарай ма, аяқта ұю не шаншу бар ма?"
+        "en": "Does the pain spread down the leg below the knee, with numbness or tingling in the leg?"
       },
       "options": [
         {
           "value": "yes",
           "label": {
             "ru": "Да",
-            "kk": "Иә"
+            "en": "Yes"
           },
           "next": "c_sciatica"
         },
@@ -81,7 +81,7 @@
           "value": "no",
           "label": {
             "ru": "Нет",
-            "kk": "Жоқ"
+            "en": "No"
           },
           "next": "q_duration"
         }
@@ -91,14 +91,14 @@
       "type": "question",
       "text": {
         "ru": "Как долго болит?",
-        "kk": "Қанша уақыттан бері ауырады?"
+        "en": "How long has it hurt?"
       },
       "options": [
         {
           "value": "short",
           "label": {
             "ru": "Меньше 6 недель",
-            "kk": "6 аптадан аз"
+            "en": "Less than 6 weeks"
           },
           "next": "c_strain"
         },
@@ -106,7 +106,7 @@
           "value": "long",
           "label": {
             "ru": "Дольше 6 недель",
-            "kk": "6 аптадан ұзақ"
+            "en": "More than 6 weeks"
           },
           "next": "c_chronic"
         }
@@ -117,11 +117,11 @@
       "urgency": "emergency",
       "diagnosis": {
         "ru": "Это может быть сдавление нервных корешков (синдром конского хвоста) — нужна срочная помощь.",
-        "kk": "Бұл жүйке түбірлерінің қысылуы (ат құйрығы синдромы) болуы мүмкін — шұғыл көмек қажет."
+        "en": "This may be compression of the nerve roots (cauda equina syndrome) — you need urgent help."
       },
       "action": {
         "ru": "Немедленно вызовите скорую помощь: 103 или 112. Не садитесь за руль сами.",
-        "kk": "Дереу жедел жәрдем шақырыңыз: 103 немесе 112. Көлікті өзіңіз жүргізбеңіз."
+        "en": "Call an ambulance immediately: 103 or 112. Do not drive yourself."
       },
       "specialist": null,
       "tests": [],
@@ -135,11 +135,11 @@
       "urgency": "urgent",
       "diagnosis": {
         "ru": "Возможна инфекция почек (пиелонефрит) или почечная колика.",
-        "kk": "Бүйрек инфекциясы (пиелонефрит) немесе бүйрек шаншуы болуы мүмкін."
+        "en": "Possible kidney infection (pyelonephritis) or renal colic."
       },
       "action": {
         "ru": "Нужен осмотр терапевта в течение суток. Пейте больше воды. При температуре выше 39 °C, рвоте или нестерпимой боли — звоните 103.",
-        "kk": "Бір тәулік ішінде терапевт қарауы қажет. Суды көбірек ішіңіз. Қызу 39 °C-тан жоғары болса, құссаңыз немесе ауырсыну шыдатпаса — 103-ке қоңырау шалыңыз."
+        "en": "You need to see a general practitioner within 24 hours. Drink more water. If your temperature is above 39 °C, you are vomiting, or the pain is unbearable — call 103."
       },
       "specialist": "therapist",
       "tests": [
@@ -151,7 +151,7 @@
       "preparation": {
         "Общий анализ мочи": {
           "ru": "Утренняя порция мочи в стерильный контейнер после гигиены.",
-          "kk": "Гигиенадан кейін таңғы зәрді стерильді ыдысқа жинаңыз."
+          "en": "First-morning urine, collected in a sterile container after washing."
         }
       },
       "clinic_action": "book_appointment",
@@ -162,11 +162,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Похоже на защемление нервного корешка (радикулопатия, «ишиас»).",
-        "kk": "Жүйке түбірінің қысылуына (радикулопатия, «ишиас») ұқсайды."
+        "en": "Looks like a pinched nerve root (radiculopathy, \"sciatica\")."
       },
       "action": {
         "ru": "Запишитесь к неврологу. Сохраняйте умеренную активность, постельный режим не нужен; можно принять ибупрофен.",
-        "kk": "Невропатологқа жазылыңыз. Қалыпты белсенділікті сақтаңыз, төсекте жату қажет емес; ибупрофен қабылдауға болады."
+        "en": "Book a visit with a neurologist. Stay moderately active — bed rest is not needed; you can take ibuprofen."
       },
       "specialist": "neurologist",
       "tests": [
@@ -182,11 +182,11 @@
       "urgency": "self_care",
       "diagnosis": {
         "ru": "Похоже на растяжение мышц спины — обычно проходит за 2–4 недели.",
-        "kk": "Арқа бұлшықетінің созылуына ұқсайды — әдетте 2–4 аптада басылады."
+        "en": "Looks like a back muscle strain — it usually settles in 2–4 weeks."
       },
       "action": {
         "ru": "Двигайтесь в комфортном темпе, избегайте подъёма тяжестей, тепло на поясницу, при боли — ибупрофен. Если через 2 недели не лучше — запишитесь к врачу.",
-        "kk": "Ыңғайлы қарқынмен қозғалыңыз, ауыр көтермеңіз, белге жылу басыңыз, ауырса — ибупрофен. 2 аптадан кейін жақсармаса — дәрігерге жазылыңыз."
+        "en": "Keep moving at a comfortable pace, avoid heavy lifting, apply warmth to the lower back, and take ibuprofen for pain. If you are not better in 2 weeks — book a visit with a doctor."
       },
       "specialist": null,
       "tests": [],
@@ -200,11 +200,11 @@
       "urgency": "routine",
       "diagnosis": {
         "ru": "Хроническая боль в спине требует обследования и плана лечения.",
-        "kk": "Созылмалы арқа ауруы тексеру мен емдеу жоспарын қажет етеді."
+        "en": "Chronic back pain needs an assessment and a treatment plan."
       },
       "action": {
         "ru": "Запишитесь к неврологу. Регулярная лечебная физкультура помогает больше, чем покой.",
-        "kk": "Невропатологқа жазылыңыз. Тұрақты емдік дене шынықтыру тыныштыққа қарағанда көбірек көмектеседі."
+        "en": "Book a visit with a neurologist. Regular therapeutic exercise helps more than rest."
       },
       "specialist": "neurologist",
       "tests": [],

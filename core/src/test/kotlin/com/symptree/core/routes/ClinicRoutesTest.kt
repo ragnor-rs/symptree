@@ -76,7 +76,7 @@ class ClinicRoutesTest {
         val client = jsonClient()
         val body = """
             {"slug":"clinic-alpha","name":"Alpha","default_language":"ru",
-             "allowed_languages":["ru","kk"],"config":{}}
+             "allowed_languages":["ru","en"],"config":{}}
         """.trimIndent()
 
         val response = client.post("/api/v1/clinics") {
@@ -138,9 +138,27 @@ class ClinicRoutesTest {
         val resp = client.post("/api/v1/clinics") {
             header("X-API-Key", platformAdminKey)
             contentType(ContentType.Application.Json)
-            setBody("""{"slug":"clinic-x","name":"X","default_language":"tr","allowed_languages":["ru","kk"]}""")
+            setBody("""{"slug":"clinic-x","name":"X","default_language":"tr","allowed_languages":["ru","en"]}""")
         }
         assertEquals(HttpStatusCode.BadRequest, resp.status)
+    }
+
+    @Test
+    fun `POST clinics naming kk is rejected with 400, as default or as allowed`() = testApplication {
+        installApp()
+        val client = jsonClient()
+        val bodies = listOf(
+            """{"slug":"clinic-kk-a","name":"A","default_language":"ru","allowed_languages":["ru","kk"]}""",
+            """{"slug":"clinic-kk-b","name":"B","default_language":"kk","allowed_languages":["kk"]}""",
+        )
+        for (body in bodies) {
+            val resp = client.post("/api/v1/clinics") {
+                header("X-API-Key", platformAdminKey)
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            assertEquals(HttpStatusCode.BadRequest, resp.status, "kk must be refused: $body")
+        }
     }
 
     @Test

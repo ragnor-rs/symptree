@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -85,10 +86,10 @@ class OpenAiLlmRouterClientTest {
 
         val node = QuestionNode(
             id = "q1",
-            text = mapOf("ru" to "Внезапно?", "kk" to "Күтпеген?"),
+            text = mapOf("ru" to "Внезапно?", "en" to "Sudden?"),
             options = listOf(
-                Option(value = "yes", label = mapOf("ru" to "Да", "kk" to "Иә"), next = "c1"),
-                Option(value = "no", label = mapOf("ru" to "Нет", "kk" to "Жоқ"), next = "q2"),
+                Option(value = "yes", label = mapOf("ru" to "Да", "en" to "Yes"), next = "c1"),
+                Option(value = "no", label = mapOf("ru" to "Нет", "en" to "No"), next = "q2"),
             ),
         )
 
@@ -103,6 +104,26 @@ class OpenAiLlmRouterClientTest {
         val body = recorded.body.readUtf8()
         assertTrue(body.contains("yes"), "request schema must enumerate option 'yes'; got: $body")
         assertTrue(body.contains("no"), "request schema must enumerate option 'no'; got: $body")
+    }
+
+    @Test
+    fun `a question with no text in the session language is put to the model in Russian`() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(readFixture("option_yes_high_confidence.json")))
+        val node = QuestionNode(
+            id = "q1",
+            text = linkedMapOf("de" to "Plötzlich?", "ru" to "Внезапно?"),
+            options = listOf(
+                Option(value = "yes", label = mapOf("ru" to "Да", "en" to "Yes"), next = "c1"),
+                Option(value = "no", label = mapOf("ru" to "Нет", "en" to "No"), next = "q2"),
+            ),
+        )
+
+        val client = OpenAiLlmRouterClient(apiKey = "test", baseUrl = server.url("/v1").toString())
+        runBlocking { client.mapFreeFormToOption(userMessage = "yes, very sudden", language = "en", node = node) }
+
+        val body = server.takeRequest().body.readUtf8()
+        assertTrue(body.contains("Внезапно?"), "the Russian question text must be sent; got: $body")
+        assertFalse(body.contains("Plötzlich?"), "no other language may stand in for Russian; got: $body")
     }
 
     @Test

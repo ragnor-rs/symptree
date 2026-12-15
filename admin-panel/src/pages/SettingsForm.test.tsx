@@ -10,7 +10,7 @@ const SETTINGS: ClinicSettings = {
   min_lead_hours: 24,
   first_day_of_week: 1,
   default_language: 'ru',
-  allowed_languages: ['ru', 'kk'],
+  allowed_languages: ['ru', 'en'],
 }
 
 function renderForm(props: Partial<Parameters<typeof SettingsForm>[0]> = {}) {
@@ -38,7 +38,7 @@ describe('SettingsForm (FR-FXJEVE)', () => {
     expect(req.min_lead_hours).toBe(48)
     expect(req.timezone).toBe('Asia/Almaty')
     expect(req.default_language).toBe('ru')
-    expect(req.allowed_languages).toEqual(['ru', 'kk'])
+    expect(req.allowed_languages).toEqual(['ru', 'en'])
   })
 
   it('renders read-only for an operator: no Save button, inputs disabled (AC-FXJEVE.11)', () => {

@@ -189,15 +189,15 @@ class IngressRendererTest {
     }
 
     @Test
-    fun `ConsentRequest asks in KK, names the clinic, and offers give and refuse`() {
-        val m = menu(renderer.render("kk", IngressOutcome.ConsentRequest("Денсаулық")).single())
-        assertTrue(m.text.contains("«Денсаулық» клиникасы"), "the request names the clinic; got ${m.text}")
-        assertTrue(m.text.contains("келісім бересіз бе"), "the request asks for consent in Kazakh; got ${m.text}")
-        assertTrue(m.text.contains("денсаулығыңыз туралы"), "and says health data is what is processed; got ${m.text}")
+    fun `ConsentRequest asks in EN, names the clinic, and offers give and refuse`() {
+        val m = menu(renderer.render("en", IngressOutcome.ConsentRequest("Health Clinic")).single())
+        assertTrue(m.text.contains("The clinic «Health Clinic»"), "the request names the clinic; got ${m.text}")
+        assertTrue(m.text.contains("Do you consent"), "the request asks for consent in English; got ${m.text}")
+        assertTrue(m.text.contains("information about your health"), "and says health data is what is processed; got ${m.text}")
         assertEquals(
             listOf(
-                MenuOption("consent:give", "✅ Келісім беремін"),
-                MenuOption("consent:refuse", "❌ Келісім бермеймін"),
+                MenuOption("consent:give", "✅ I consent"),
+                MenuOption("consent:refuse", "❌ I do not consent"),
             ),
             m.options,
         )
@@ -206,33 +206,33 @@ class IngressRendererTest {
     @Test
     fun `SignedIn names the clinic and offers to take the sign-in back`() {
         val ru = menu(renderer.render("ru", IngressOutcome.SignedIn("Клиника Здоровье", 42)).single())
-        val kk = menu(renderer.render("kk", IngressOutcome.SignedIn("Денсаулық", 42)).single())
+        val en = menu(renderer.render("en", IngressOutcome.SignedIn("Health Clinic", 42)).single())
         assertTrue(ru.text.contains("«Клиника Здоровье»") && ru.text.contains("вошли"), "got ${ru.text}")
-        assertTrue(kk.text.contains("«Денсаулық»") && kk.text.contains("кірдіңіз"), "got ${kk.text}")
+        assertTrue(en.text.contains("«Health Clinic»") && en.text.contains("signed in"), "got ${en.text}")
         assertEquals(listOf(MenuOption("signin:revoke:42", "Это не я — выйти")), ru.options)
-        assertEquals(listOf(MenuOption("signin:revoke:42", "Бұл мен емеспін — шығу")), kk.options)
+        assertEquals(listOf(MenuOption("signin:revoke:42", "This wasn't me — sign out")), en.options)
     }
 
     @Test
     fun `SignInExpired and SignInRevoked say so in the session language`() {
         assertTrue(text(renderer.render("ru", IngressOutcome.SignInExpired).single()).contains("недействительна"))
-        assertTrue(text(renderer.render("kk", IngressOutcome.SignInExpired).single()).contains("жарамсыз"))
+        assertTrue(text(renderer.render("en", IngressOutcome.SignInExpired).single()).contains("invalid or has expired"))
         assertTrue(text(renderer.render("ru", IngressOutcome.SignInRevoked).single()).contains("Вход отменён"))
-        assertTrue(text(renderer.render("kk", IngressOutcome.SignInRevoked).single()).contains("Кіру тоқтатылды"))
+        assertTrue(text(renderer.render("en", IngressOutcome.SignInRevoked).single()).contains("Sign-in cancelled"))
     }
 
     @Test
     fun `ConsentRefused says the conversation is over, in the session language`() {
         val ru = text(renderer.render("ru", IngressOutcome.ConsentRefused).single())
-        val kk = text(renderer.render("kk", IngressOutcome.ConsentRefused).single())
+        val en = text(renderer.render("en", IngressOutcome.ConsentRefused).single())
         assertTrue(ru.contains("диалог завершён"), "got $ru")
-        assertTrue(kk.contains("диалог аяқталды"), "got $kk")
+        assertTrue(en.contains("conversation has ended"), "got $en")
     }
 
     @Test
     fun `LanguageChanged renders the confirmation in the NEW language`() {
-        val actions = renderer.render("ru", IngressOutcome.LanguageChanged("kk"))
-        // Rendered in kk (the new language), with the language name in kk.
-        assertEquals("Тіл Қазақша тіліне ауыстырылды.", text(actions[0]))
+        val actions = renderer.render("ru", IngressOutcome.LanguageChanged("en"))
+        // Rendered in en (the new language), with the language name in en.
+        assertEquals("Language switched to English.", text(actions[0]))
     }
 }

@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
  * `/api/v1/clinics/{slug}/bot/ingress` route against a Testcontainers
  * Postgres backend seeded with the shipped demo algorithm (`symptom_demo_adult`)
  * plus the FakeLlmRouterClient. Asserts the journey reaches a `ConclusionNode`
- * in both RU and KK.
+ * in both RU and EN.
  *
  * Lives at `core/src/test/kotlin/com/symptree/core/integration/TelegramJourneyIT.kt`
  * per the FR Testing notes.
@@ -80,7 +80,7 @@ class TelegramJourneyIT {
             clinicRepo,
             slug = "tj-ru",
             defaultLanguage = "ru",
-            allowedLanguages = listOf("ru", "kk"),
+            allowedLanguages = listOf("ru", "en"),
         )
         // Enable the demo algorithm seeded by AlgorithmSeedLoader.
         val algorithmId = algorithmRepo.findByKeyAndVersion("symptom_demo_adult", "1.0.0")
@@ -119,12 +119,12 @@ class TelegramJourneyIT {
     }
 
     @Test
-    fun `KK journey through symptom_demo_adult reaches a ConclusionNode`() = testApplication {
+    fun `EN journey through symptom_demo_adult reaches a ConclusionNode`() = testApplication {
         val (clinic, _) = Fixtures.fixtureClinic(
             clinicRepo,
-            slug = "tj-kk",
-            defaultLanguage = "kk",
-            allowedLanguages = listOf("ru", "kk"),
+            slug = "tj-en",
+            defaultLanguage = "en",
+            allowedLanguages = listOf("ru", "en"),
         )
         val algorithmId = algorithmRepo.findByKeyAndVersion("symptom_demo_adult", "1.0.0")
             ?: error("seed must insert symptom_demo_adult")
@@ -138,12 +138,12 @@ class TelegramJourneyIT {
         )
 
         val payloads = mutableListOf<String>()
-        val updates = listOf("Басым ауырады", "жоқ", "жоқ", "жоқ", "жоқ", "жоқ", "жоқ", "жоқ", "жоқ", "жоқ")
+        val updates = listOf("I have a headache", "no", "no", "no", "no", "no", "no", "no", "no", "no")
         for ((i, text) in updates.withIndex()) {
             val response = client.post("/api/v1/clinics/${clinic.slug}/bot/ingress") {
                 contentType(ContentType.Application.Json)
                 header("X-API-Key", "bot_test")
-                setBody("""{"user":{"platform":"TELEGRAM","id":"tg-kk","languageCode":"kk"},"text":"$text"}""")
+                setBody("""{"user":{"platform":"TELEGRAM","id":"tg-en","languageCode":"en"},"text":"$text"}""")
             }
             assertEquals(HttpStatusCode.OK, response.status, "step $i")
             payloads += response.bodyAsText()
@@ -151,7 +151,7 @@ class TelegramJourneyIT {
 
         assertTrue(
             payloads.any { p -> p.contains("\"Conclusion\"") && p.contains("\"urgency\"") },
-            "KK journey must reach a ConclusionNode (semantic Conclusion outcome); got payloads:\n${payloads.joinToString("\n---\n")}",
+            "EN journey must reach a ConclusionNode (semantic Conclusion outcome); got payloads:\n${payloads.joinToString("\n---\n")}",
         )
     }
 }

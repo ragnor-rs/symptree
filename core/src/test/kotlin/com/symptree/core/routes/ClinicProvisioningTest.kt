@@ -75,7 +75,7 @@ class ClinicProvisioningTest {
         val adminField = if (adminEmail == null) "" else ""","admin_email":"$adminEmail""""
         return """
             {"slug":"$slug","name":"Prov","default_language":"ru",
-             "allowed_languages":["ru","kk"],"config":{}$adminField}
+             "allowed_languages":["ru","en"],"config":{}$adminField}
         """.trimIndent()
     }
 

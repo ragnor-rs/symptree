@@ -64,7 +64,7 @@ class GlobalPatientIT {
     fun `a later contact through the same identity, at any clinic, is the same patient`() {
         val first = sessions.insertActive(clinicA, "TELEGRAM", "tg-same", "ru")
         sessions.cancelActive(first)
-        val again = sessions.insertActive(clinicA, "TELEGRAM", "tg-same", "kk")
+        val again = sessions.insertActive(clinicA, "TELEGRAM", "tg-same", "en")
         val elsewhere = sessions.insertActive(clinicB, "TELEGRAM", "tg-same", "ru")
 
         assertEquals(patientOf(first), patientOf(again))

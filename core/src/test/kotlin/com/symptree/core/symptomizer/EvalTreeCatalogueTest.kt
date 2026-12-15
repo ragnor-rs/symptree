@@ -66,7 +66,7 @@ class EvalTreeCatalogueTest {
             for (text in texts) {
                 for ((lang, value) in text) {
                     assertTrue(
-                        value.startsWith(PLACEHOLDER_MARKER),
+                        value.startsWith(PLACEHOLDER_MARKERS.getValue(lang)),
                         "${tree.algorithmId} carries unmarked '$lang' text: $value",
                     )
                 }
@@ -95,13 +95,13 @@ class EvalTreeCatalogueTest {
     private companion object {
         const val MIN_TREES = 4
 
-        /** The prefix the shipped demo tree puts on every question and conclusion text. */
-        const val PLACEHOLDER_MARKER = "ДЕМО"
+        /** The prefix the shipped demo tree puts on every question and conclusion text, per language. */
+        val PLACEHOLDER_MARKERS = mapOf("ru" to "ДЕМО", "en" to "DEMO")
 
         /** The only option labels the shipped demo tree uses. */
         val NEUTRAL_LABELS = setOf(
-            mapOf("ru" to "Да", "kk" to "Иә"),
-            mapOf("ru" to "Нет", "kk" to "Жоқ"),
+            mapOf("ru" to "Да", "en" to "Yes"),
+            mapOf("ru" to "Нет", "en" to "No"),
         )
     }
 }

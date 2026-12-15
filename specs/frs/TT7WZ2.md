@@ -23,7 +23,7 @@ The app holds no clinic data of its own and no deployment secret:
 | Export and delete of the patient's data | `core` (issue #22); the app is where the patient asks |
 | Reminders | `core`, through push (issue #21) |
 | Name, branding, languages, timezone of the build's clinic | `core`'s public clinic profile (issue #18) |
-| Every word the patient reads except tree text: chrome, labels, the consent wording, date and slot formatting | the app's own RU + KK catalogue (issue #19) |
+| Every word the patient reads except tree text: chrome, labels, the consent wording, date and slot formatting | the app's own RU + EN catalogue (issue #19) |
 | Screens | the app (issue #20) |
 | Per-clinic builds and their distribution | issue #23 |
 
@@ -33,14 +33,14 @@ References: requirements.md § 2.1 (multi-tenancy), § 2.2 (localization), § 2.
 
 - AC-TT7WZ2.1: Every ingress outcome variant under `contracts/ingress/outcomes/` maps to a screen of the app, and a test in the app's module fails for a variant that maps to none. A variant added in `core` therefore fails the app's build until it has a screen.
 - AC-TT7WZ2.2: An emergency conclusion has a screen of its own, the most prominent the app has. It offers no booking and tells the patient to seek immediate care.
-- AC-TT7WZ2.3: The app owns its chrome. `core` sends it semantic outcomes only (FR-VWRNDR) and gains no app-specific text. Every string the app shows, other than the tree text `core` localizes, comes from the app's own catalogue, and a parity test holds RU and KK to the same keys.
+- AC-TT7WZ2.3: The app owns its chrome. `core` sends it semantic outcomes only (FR-VWRNDR) and gains no app-specific text. Every string the app shows, other than the tree text `core` localizes, comes from the app's own catalogue, and a parity test holds RU and EN to the same keys.
 - AC-TT7WZ2.4: A build is made for one clinic. Its slug is fixed at build time; its display name, branding, default and allowed languages and timezone come from that clinic's public profile. A build holds no admin credential and no ingress secret.
 - AC-TT7WZ2.5: The app reads and writes clinic data only through `core`'s HTTP surface, over TLS 1.3 minimum, as a `PATIENT_ACCOUNT` client holding one patient token for the build's clinic. It takes ingress turns with that token alone (issue #35). A revoked token gets nothing, and a token for another clinic gets nothing from this one.
 - AC-TT7WZ2.6: No symptom question is shown before the patient is signed in and consent is recorded for the patient and the clinic (issue #12).
 - AC-TT7WZ2.7: Nothing PII-bearing is stored on the device outside the platform's secure storage (Keystore-backed storage on Android, the Keychain on iOS), and the patient token is kept there. The web has no such storage, so on the web neither the token nor anything PII-bearing outlives the tab's session. Complaint text, conclusions, bookings, name and phone are fetched over TLS and held in memory, never written to a plain file, a database or browser storage.
 - AC-TT7WZ2.8: Push notifications carry no PII. A payload carries the reminder's semantic `kind` (technical-spec.md § 4.5) and a booking id and nothing else, so `core` still emits no localization key and the app picks its own wording for the kind; the details are fetched over TLS when the patient opens the notification (issue #21).
 - AC-TT7WZ2.9: A signed-in patient can ask, from the app, for an export of their data at the build's clinic and receive it, and can delete their data at that clinic. Neither reaches another patient's data or another clinic's (issue #22).
-- AC-TT7WZ2.10: The demo tree walks end to end in the app, in RU and in KK, to a conclusion and a confirmed booking, on Android, iOS and web. The booking appears in the admin panel.
+- AC-TT7WZ2.10: The demo tree walks end to end in the app, in RU and in EN, to a conclusion and a confirmed booking, on Android, iOS and web. The booking appears in the admin panel.
 
 ## Technical Design
 
@@ -48,7 +48,7 @@ References: requirements.md § 2.1 (multi-tenancy), § 2.2 (localization), § 2.
 - **Where it lives.** A Kotlin Multiplatform project under `mobile-app/` at the repository root: a shared module (`commonMain`: the Ktor client, the mirrored DTOs, session state, the catalogue and slot formatting) and Compose Multiplatform screens for Android, iOS and web. Like `admin-panel`, it has no compile-time dependency on another module and joins the gate through tasks `./gradlew detekt test` runs.
 - **Authentication.** The app runs on the patient's device, so it cannot hold the deployment-wide ingress secret: anyone could extract it from a build. `core` therefore accepts a `PATIENT_ACCOUNT` turn on the patient token alone, and issues the token through a public sign-in endpoint once the person shows they control an identity (issue #35, owner decision 2026-12-10). The token's clinic must equal the build's slug; `core` refuses any other, exactly as it does for the gateway (technical-spec.md § 3.2).
 - **Identity.** A signed-in patient is the one global patient of issue #34. The patient account and its token stay per clinic; a patient who uses two clinics' apps signs in to each, and neither clinic learns of the other.
-- **Chrome.** The app maps each semantic outcome to its own catalogue keys, formats dates and slots in the clinic's timezone, and picks urgency styling, as `messaging`'s `IngressRenderer` does for Telegram. The consent wording is in the app's catalogue, in RU and KK.
+- **Chrome.** The app maps each semantic outcome to its own catalogue keys, formats dates and slots in the clinic's timezone, and picks urgency styling, as `messaging`'s `IngressRenderer` does for Telegram. The consent wording is in the app's catalogue, in RU and EN.
 - **Push.** The app registers a device token with `core` for the signed-in patient account, with the build's app id, and can remove it (issue #21; technical-spec.md § 3.1). A reminder for a `PATIENT_ACCOUNT` session goes out through FCM or APNs to the device tokens registered for that session's account, and to nothing else. This is a dispatcher beside the `messaging` path, not that path: `Platform.push` stays false for `PATIENT_ACCOUNT`, because it says whether `core` may message the patient through `messaging` (technical-spec.md § 4.5). The MCP gateway registers no device token, so a booking made through it still gets no reminder and no cancel notice (AC-QS8646.14).
 - **Retention.** The device keeps no history, so requirements.md § 2.4 is enforced in `core` alone. Signing out revokes the token in `core`, by presenting it (issue #35), then removes it from secure storage and clears the session state in memory, so a copy of the token stops working when the patient signs out.
 

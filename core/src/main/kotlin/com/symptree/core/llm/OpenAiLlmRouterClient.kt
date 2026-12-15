@@ -215,7 +215,7 @@ class OpenAiLlmRouterClient(
             name = "option_mapping",
             schemaProps = schemaProps,
         )
-        val questionText = node.text[language] ?: node.text.values.firstOrNull().orEmpty()
+        val questionText = node.text[language] ?: node.text["ru"] ?: node.text.values.firstOrNull().orEmpty()
         val systemPrompt = buildString {
             append("You map a user's free-form answer to one of the option values for the question: ")
             append(questionText)

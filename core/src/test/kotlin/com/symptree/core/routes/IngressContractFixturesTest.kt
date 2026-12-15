@@ -110,7 +110,7 @@ class IngressContractFixturesTest {
         "SignedIn" to listOf(IngressOutcomeDto.SignedIn(clinicName = "Клиника Здоровье", signInId = 42)),
         "SignInExpired" to listOf(IngressOutcomeDto.SignInExpired),
         "SignInRevoked" to listOf(IngressOutcomeDto.SignInRevoked),
-        "LanguagePicker" to listOf(IngressOutcomeDto.LanguagePicker(allowed = listOf("ru", "kk"))),
+        "LanguagePicker" to listOf(IngressOutcomeDto.LanguagePicker(allowed = listOf("ru", "en"))),
         "GoalPrompt" to GoalPromptKind.entries.map { IngressOutcomeDto.GoalPrompt(prompt = it) },
         "NextQuestion" to listOf(
             IngressOutcomeDto.NextQuestion(nodeId = "q1", text = "Есть ли температура?", options = options),
@@ -162,7 +162,7 @@ class IngressContractFixturesTest {
         ),
         "BookingContactClinic" to listOf(IngressOutcomeDto.BookingContactClinic),
         "NoAlgorithmMatch" to listOf(IngressOutcomeDto.NoAlgorithmMatch),
-        "LanguageChanged" to listOf(IngressOutcomeDto.LanguageChanged(language = "kk")),
+        "LanguageChanged" to listOf(IngressOutcomeDto.LanguageChanged(language = "en")),
         "LanguageNotAllowed" to listOf(IngressOutcomeDto.LanguageNotAllowed(requested = "en")),
     )
 }

@@ -53,7 +53,7 @@ interface LlmRouterClient {
      * @param userMessage the raw user text (already PII-stripped at the
      *                    transport layer where applicable).
      * @param language    BCP-47 / ISO-639 language code of [userMessage]
-     *                    (e.g., `"en"`, `"ru"`, `"kk"`).
+     *                    (e.g., `"ru"`, `"en"`).
      * @param availableIntents the set of intents the calling clinic has
      *                    enabled. The LLM must not return anything outside
      *                    this set; structured outputs enforce it.

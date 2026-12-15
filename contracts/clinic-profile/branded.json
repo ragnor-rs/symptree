@@ -9,7 +9,7 @@
     "default_language": "ru",
     "allowed_languages": [
         "ru",
-        "kk"
+        "en"
     ],
     "timezone": "Asia/Almaty",
     "telegram_bot": "demo_clinic_bot"

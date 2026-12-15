@@ -20,7 +20,7 @@ const SETTINGS = {
   min_lead_hours: 24,
   first_day_of_week: 1,
   default_language: 'ru',
-  allowed_languages: ['ru', 'kk'],
+  allowed_languages: ['ru', 'en'],
 }
 
 /**

@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory
 /**
  * Reads every known algorithm JSON file from the classpath under the
  * `resourcePath` directory (default "algorithms"), validates each against
- * RU+KK, and inserts via [AlgorithmRepo.insert] with `ingestedBy = "seed"`
+ * RU+EN, and inserts via [AlgorithmRepo.insert] with `ingestedBy = "seed"`
  * IF the `(algorithm_key, version)` pair is not already present in the DB.
  *
  * Idempotent on re-run: re-seeding a populated DB is a no-op.
@@ -39,12 +39,11 @@ object AlgorithmSeedLoader {
      * Languages every shipped algorithm must cover at seed time.
      *
      * Distinct from per-clinic `clinics.allowed_languages`: shipped algorithms
-     * must support the union of every language any M2 clinic might enable
-     * (RU + KK), regardless of what a specific clinic later enables. Per-clinic
-     * ingestion-time validation against `allowed_languages` is a separate gate
-     * (FR Notes: "validated at ingestion against the union RU+KK").
+     * must support every language the platform offers (RU + EN), regardless
+     * of what a specific clinic later enables. Per-clinic ingestion-time
+     * validation against `allowed_languages` is a separate gate.
      */
-    internal val REQUIRED_LANGUAGES: Set<String> = setOf("ru", "kk")
+    internal val REQUIRED_LANGUAGES: Set<String> = setOf("ru", "en")
 
     fun seed(repo: AlgorithmRepo, resourcePath: String = "algorithms") {
         for (filename in KNOWN_ALGORITHMS) {
