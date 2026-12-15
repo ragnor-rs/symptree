@@ -41,6 +41,8 @@ import com.symptree.core.routes.botIngressRoutes
 import com.symptree.core.routes.clinicRoutes
 import com.symptree.core.routes.healthRoutes
 import com.symptree.core.routes.patientAppRoutes
+import com.symptree.core.routes.SignInLimits
+import com.symptree.core.routes.TrustedProxies
 import com.symptree.core.routes.patientSignInRoutes
 import com.symptree.core.routes.patientTokenRoutes
 import com.symptree.core.routes.publicClinicRoutes
@@ -102,7 +104,9 @@ fun main() {
         publicBaseUrl = config.publicBaseUrl,
         sendInBackground = { send ->
             mailScope.launch {
-                runCatching(send).onFailure { logger.error("sign-in email not sent: {}", it.message) }
+                // The exception's message can carry the recipient's address, which
+                // is kept nowhere in clear, so only its type is logged.
+                runCatching(send).onFailure { logger.error("sign-in email not sent: {}", it.javaClass.name) }
             }
         },
     )
@@ -200,7 +204,7 @@ fun main() {
                 patientSignIn,
             )
             patientTokenRoutes(clinicRepo, patientTokens, config.botIngressSharedSecret)
-            patientSignInRoutes(clinicRepo, patientSignIn)
+            patientSignInRoutes(clinicRepo, patientSignIn, SignInLimits(trustedProxies = TrustedProxies(config.trustedProxies)))
             patientAppRoutes(clinicRepo, deviceTokenRepo, bookingRepo, sessionRepo, consentRepo, piiCipher, patientTokens::resolve)
             adminRoutes(adminDeps)
         }

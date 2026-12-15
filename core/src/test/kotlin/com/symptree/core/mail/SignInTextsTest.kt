@@ -13,6 +13,8 @@ class SignInTextsTest {
             val t = SignInTexts.forLanguage(lang)
             assertTrue("{clinic}" in t.mailSubject, "$lang subject names the clinic")
             assertTrue("{clinic}" in t.mailBody && "{link}" in t.mailBody, "$lang body names the clinic and the link")
+            assertTrue("{minutes}" in t.mailBody, "$lang body takes the link's life from the service, never restates it")
+            assertTrue(t.mailBody.none { it.isDigit() }, "$lang body carries no number of its own")
             assertTrue("{clinic}" in t.pageConfirm, "$lang page names the clinic")
             for (field in listOf(t.pageTitle, t.pageButton, t.pageDone, t.pageExpired)) {
                 assertTrue(field.isNotBlank(), "$lang has every page text")

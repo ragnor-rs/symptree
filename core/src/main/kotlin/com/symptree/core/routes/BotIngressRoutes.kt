@@ -22,6 +22,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.serialization.Serializable
+import java.security.MessageDigest
 
 @Serializable
 private data class BotIngressErrorResponse(val error: String, val detail: String? = null)
@@ -93,7 +94,8 @@ fun Route.botIngressRoutes(
             // app on the patient's device cannot hold the secret). A secret that
             // is presented must still be the right one.
             val presented = call.request.headers[BOT_INGRESS_SECRET_HEADER]
-            val hasSecret = !presented.isNullOrBlank() && presented == botIngressSharedSecret
+            val hasSecret = !presented.isNullOrBlank() && botIngressSharedSecret.isNotBlank() &&
+                MessageDigest.isEqual(presented.toByteArray(Charsets.UTF_8), botIngressSharedSecret.toByteArray(Charsets.UTF_8))
             if (!presented.isNullOrBlank() && !hasSecret) {
                 call.respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("unauthorized"))
                 return@post
@@ -119,7 +121,14 @@ fun Route.botIngressRoutes(
 
             val clinic = clinicRepo.findBySlug(slug)
             if (clinic == null) {
-                call.respond(HttpStatusCode.NotFound, BotIngressErrorResponse("clinic_not_found"))
+                // Without the secret, only the token speaks before anything about
+                // the clinic is told: no live token → 401, else the token is for
+                // another clinic than this slug names → 403.
+                if (!hasSecret) {
+                    call.patientAuthorized(request.user.id, null, resolvePatient)
+                } else {
+                    call.respond(HttpStatusCode.NotFound, BotIngressErrorResponse("clinic_not_found"))
+                }
                 return@post
             }
 
@@ -363,7 +372,7 @@ private fun signInResponse(
  */
 private suspend fun ApplicationCall.patientAuthorized(
     claimedAccountId: String,
-    clinic: Clinic,
+    clinic: Clinic?,
     resolvePatient: (String) -> PatientIdentity?,
 ): Boolean {
     val token = request.headers[HttpHeaders.Authorization]
@@ -375,7 +384,7 @@ private suspend fun ApplicationCall.patientAuthorized(
         respond(HttpStatusCode.Unauthorized, BotIngressErrorResponse("patient_token_invalid"))
         return false
     }
-    if (identity.clinicId != clinic.id || identity.accountId.toString() != claimedAccountId) {
+    if (clinic == null || identity.clinicId != clinic.id || identity.accountId.toString() != claimedAccountId) {
         respond(HttpStatusCode.Forbidden, BotIngressErrorResponse("patient_token_forbidden"))
         return false
     }

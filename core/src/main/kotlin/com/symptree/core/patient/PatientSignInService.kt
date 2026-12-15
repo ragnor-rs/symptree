@@ -80,7 +80,7 @@ class PatientSignInService(
         val lang = languageAt(clinic, language)
         val (requestId, linkSecret) = start(clinic, SignInChannel.EMAIL, emailIdentity(address), lang)
         val link = "${publicBaseUrl.trimEnd('/')}$EMAIL_LINK_PATH?t=$linkSecret"
-        sendInBackground { mailer.send(address, clinic.name, link, lang) }
+        sendInBackground { mailer.send(address, clinic.name, link, lang, ttl) }
         return SignInStart.Started(requestId, ttl)
     }
 
@@ -105,6 +105,7 @@ class PatientSignInService(
      * Returns the approved row, or `null` when there was nothing to approve.
      */
     fun approveTelegram(startPayload: String, clinicId: Long, telegramId: String): SignInRow? {
+        if (!isPrivateChat(telegramId)) return null
         val secret = startPayload.removePrefix(TELEGRAM_START_PREFIX)
         val identity = ExternalIdentity(IdentityKind.TELEGRAM, telegramId)
         return signIns.approve(hash(secret), SignInChannel.TELEGRAM, clinicId, identity, clock.instant())
@@ -116,6 +117,7 @@ class PatientSignInService(
      * never will be. `false` when they approved no such sign-in.
      */
     fun cancelFromTelegram(signInId: Long, clinicId: Long, telegramId: String): Boolean {
+        if (!isPrivateChat(telegramId)) return false
         val tokenId = signIns.cancelFromTelegram(signInId, clinicId, telegramId, clock.instant()) ?: return false
         if (tokenId != 0L) tokens.revokeById(tokenId)
         return true
@@ -128,11 +130,21 @@ class PatientSignInService(
             SignInPoll.Gone -> SignInResult.Gone
             is SignInPoll.Redeemed -> {
                 val identity = checkNotNull(polled.row.identity) { "approved sign-in ${polled.row.id} has no identity" }
+                // The approval is the proof of control, so this is the one place
+                // besides IdentityProofService.verify that mints a ProvenIdentity.
                 val issued = tokens.issueFor(polled.row.clinicId, ProvenIdentity(identity))
-                signIns.attachToken(polled.row.id, issued.tokenId)
-                SignInResult.Issued(issued)
+                if (signIns.attachToken(polled.row.id, issued.tokenId)) {
+                    SignInResult.Issued(issued)
+                } else {
+                    // Taken back between the redeem and now: the token never leaves.
+                    tokens.revokeById(issued.tokenId)
+                    SignInResult.Gone
+                }
             }
         }
+
+    /** The key a per-address limit counts under: the address's keyed digest, never the address. */
+    fun emailLimitKey(email: String): String = "email:${emailIdentity(email.trim()).value}"
 
     private fun start(
         clinic: Clinic,
@@ -174,6 +186,14 @@ class PatientSignInService(
         private const val SECRET_BYTES = 32
         private const val MAX_EMAIL_LENGTH = 254
         private val EMAIL_SHAPE = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+        /**
+         * `messaging` sends a Telegram turn's chat id as `user.id`. A private
+         * chat's id is the person's own, a positive number; a group's is
+         * negative and stands for everyone in it, so it proves nobody's identity.
+         */
+        private fun isPrivateChat(telegramId: String): Boolean =
+            telegramId.isNotEmpty() && telegramId.all { it.isDigit() }
 
         private fun looksLikeEmail(address: String): Boolean =
             address.length <= MAX_EMAIL_LENGTH && EMAIL_SHAPE.matches(address)

@@ -85,9 +85,10 @@ class PatientRepo(private val database: PostgresDatabase) {
 }
 
 /**
- * An identity a person has shown they control. Minted only by
- * `IdentityProofService.verify` on a matching, live, unused challenge; nothing
- * else in this module constructs one.
+ * An identity a person has shown they control. Minted in two places only:
+ * `IdentityProofService.verify` on a matching, live, unused challenge, and
+ * `PatientSignInService.poll` on a sign-in the person approved from that
+ * identity (issue #35); nothing else in this module constructs one.
  */
 class ProvenIdentity internal constructor(val identity: ExternalIdentity)
 

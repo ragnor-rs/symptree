@@ -35,6 +35,8 @@ data class CoreConfig(
     val publicBaseUrl: String? = null,
     /** Issue #35 — the SMTP server sign-in email goes out through; `null` sends no email. */
     val smtp: SmtpSettings? = null,
+    /** Issue #35 — the proxies (host names or addresses) whose `X-Real-IP` names the client a limit counts. */
+    val trustedProxies: List<String> = emptyList(),
 ) {
 
     /**
@@ -109,6 +111,13 @@ data class CoreConfig(
                     "Refusing to start: there is deliberately no default, so a missing var fails " +
                     "loudly here rather than falling back to a known-weak password."
             }
+            // Issue #35 — sign-in email needs both where to send from and the
+            // address its link opens; one without the other is a misconfiguration.
+            val publicBaseUrl = System.getenv("PUBLIC_BASE_URL")?.takeIf { it.isNotBlank() }
+            val smtp = smtpFromEnv()
+            check((publicBaseUrl == null) == (smtp == null)) {
+                "Sign-in email needs PUBLIC_BASE_URL and the SMTP_* settings together; only one of them is set."
+            }
             return CoreConfig(
                 port = System.getenv("PORT")?.toInt() ?: 8080,
                 postgresHost = System.getenv("POSTGRES_HOST") ?: "localhost",
@@ -130,8 +139,10 @@ data class CoreConfig(
                 fcm = fcmFromEnv(),
                 apns = apnsFromEnv(),
                 apnsSandbox = System.getenv("APNS_SANDBOX") == "true",
-                publicBaseUrl = System.getenv("PUBLIC_BASE_URL")?.takeIf { it.isNotBlank() },
-                smtp = smtpFromEnv(),
+                publicBaseUrl = publicBaseUrl,
+                smtp = smtp,
+                trustedProxies = System.getenv("TRUSTED_PROXIES").orEmpty()
+                    .split(',').map(String::trim).filter(String::isNotEmpty),
             )
         }
 

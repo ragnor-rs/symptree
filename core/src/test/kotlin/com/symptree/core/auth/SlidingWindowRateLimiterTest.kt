@@ -43,6 +43,30 @@ class SlidingWindowRateLimiterTest {
     }
 
     @Test
+    fun `every concurrent event is counted, so no more than the limit get through`() {
+        val wide = SlidingWindowRateLimiter(limit = 100, window = Duration.ofMinutes(1), clock = clock)
+        val allowed = java.util.concurrent.atomic.AtomicInteger()
+        val threads = (1..8).map {
+            Thread { repeat(50) { if (wide.tryAcquire("k") == null) allowed.incrementAndGet() } }
+        }
+        threads.forEach(Thread::start)
+        threads.forEach(Thread::join)
+
+        assertEquals(100, allowed.get())
+    }
+
+    @Test
+    fun `a key whose events left the window is swept and starts afresh`() {
+        limiter.tryAcquire("old")
+        limiter.tryAcquire("old")
+        clock.now = clock.now.plusSeconds(61)
+
+        limiter.tryAcquire("other")
+
+        assertNull(limiter.tryAcquire("old"))
+    }
+
+    @Test
     fun `a refused event is not counted, so the key gets in once the window moves`() {
         limiter.tryAcquire("k")
         limiter.tryAcquire("k")

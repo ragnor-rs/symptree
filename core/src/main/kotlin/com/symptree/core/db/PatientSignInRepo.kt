@@ -149,14 +149,20 @@ class PatientSignInRepo(private val database: PostgresDatabase) {
         if (pending) SignInPoll.Pending else SignInPoll.Gone
     }
 
-    /** Record the token [tokenId] minted when sign-in [id] was redeemed. */
-    fun attachToken(id: Long, tokenId: Long) {
-        database.getConnection().use { conn ->
-            conn.prepareStatement("UPDATE patient_sign_ins SET token_id = ? WHERE id = ?").use { ps ->
-                ps.setLong(1, tokenId)
-                ps.setLong(2, id)
-                ps.executeUpdate()
-            }
+    /**
+     * Record the token [tokenId] minted when sign-in [id] was redeemed, unless
+     * the person cancelled it meanwhile. `false` means it was cancelled before
+     * the token could be recorded, and the caller revokes the token: the row
+     * lock orders this against [cancelFromTelegram], so a cancel either sees
+     * the token id or makes this return `false`.
+     */
+    fun attachToken(id: Long, tokenId: Long): Boolean = database.getConnection().use { conn ->
+        conn.prepareStatement(
+            "UPDATE patient_sign_ins SET token_id = ? WHERE id = ? AND cancelled_at IS NULL",
+        ).use { ps ->
+            ps.setLong(1, tokenId)
+            ps.setLong(2, id)
+            ps.executeUpdate() == 1
         }
     }
 

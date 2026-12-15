@@ -94,7 +94,7 @@ class PatientSignInRoutesTest {
         signIns = PatientSignInRepo(PostgresTestSupport.database()),
         tokens = patientTokens,
         emailIdentity = { proofs.identity(IdentityKind.EMAIL, it) },
-        mailer = if (mail) SignInMailer { to, clinic, link, lang -> sent += Sent(to, clinic, link, lang) } else null,
+        mailer = if (mail) SignInMailer { to, clinic, link, lang, _ -> sent += Sent(to, clinic, link, lang) } else null,
         publicBaseUrl = if (mail) "https://public.test" else null,
         sendInBackground = { it() },
         clock = clock,
@@ -141,7 +141,10 @@ class PatientSignInRoutesTest {
     }
 
     private suspend fun ApplicationTestBuilder.poll(requestId: String): HttpResponse =
-        client.get("/api/v1/patient-sign-in/$requestId")
+        client.post("/api/v1/patient-sign-in/poll") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"request_id":"$requestId"}""")
+        }
 
     private data class Token(val accountId: String, val token: String)
 
@@ -318,9 +321,22 @@ class PatientSignInRoutesTest {
         val requestId = started(c.slug, """{"email":"late@example.com"}""").getValue("request_id").jsonPrimitive.content
 
         clock.now = clock.now.plus(PatientSignInService.DEFAULT_TTL).plusSeconds(1)
-        confirmLink(sent.last().link.substringAfter("t="))
+        val pressed = confirmLink(sent.last().link.substringAfter("t=")).bodyAsText()
 
+        assertEquals(confirmLink("made-up").bodyAsText(), pressed, "pressing an expired link is refused as an unknown one is")
+        assertEquals(null, approvedAt(requestId), "the expired sign-in must not have been approved")
         assertEquals(HttpStatusCode.Gone, poll(requestId).status)
+    }
+
+    private fun approvedAt(requestId: String): java.sql.Timestamp? {
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(requestId.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        return PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("SELECT approved_at FROM patient_sign_ins WHERE request_hash = ?").use { ps ->
+                ps.setString(1, hash)
+                ps.executeQuery().use { rs -> rs.next(); rs.getTimestamp(1) }
+            }
+        }
     }
 
     @Test
@@ -336,14 +352,36 @@ class PatientSignInRoutesTest {
     }
 
     @Test
-    fun `an email sign-in answers 400 for a malformed address and 503 where no email is configured`() = testApplication {
+    fun `an email sign-in answers 400 for a malformed body and 503 where no email is configured`() = testApplication {
         installApp(signIn = signInService(mail = false))
         val c = clinic("si-nomail")
 
-        assertEquals(HttpStatusCode.ServiceUnavailable, start(c.slug, """{"email":"x@example.com"}""").status)
+        val noMail = start(c.slug, """{"email":"x@example.com"}""")
+        assertEquals(HttpStatusCode.ServiceUnavailable, noMail.status)
+        assertTrue(noMail.bodyAsText().contains("email_sign_in_unavailable"), noMail.bodyAsText())
         assertEquals(HttpStatusCode.BadRequest, start(c.slug, """{"email":"x@example.com","channel":"telegram"}""").status)
         assertEquals(HttpStatusCode.BadRequest, start(c.slug, """{}""").status)
-        assertEquals(HttpStatusCode.NotFound, start("no-such-clinic", """{"channel":"telegram"}""").status)
+    }
+
+    @Test
+    fun `an unknown and a disabled clinic get the same 404 and nothing is sent`() = testApplication {
+        installApp()
+        val c = clinic("si-disabled", telegramBot = "clinic_test_bot")
+        PostgresTestSupport.database().getConnection().use { conn ->
+            conn.prepareStatement("UPDATE clinics SET is_active = false WHERE id = ?").use { ps ->
+                ps.setLong(1, c.id)
+                ps.executeUpdate()
+            }
+        }
+
+        val disabled = start(c.slug, """{"email":"x@example.com"}""")
+        val unknown = start("no-such-clinic", """{"email":"x@example.com"}""")
+        val disabledTelegram = start(c.slug, """{"channel":"telegram"}""")
+
+        assertEquals(HttpStatusCode.NotFound, disabled.status)
+        assertEquals(unknown.bodyAsText(), disabled.bodyAsText())
+        assertEquals(HttpStatusCode.NotFound, disabledTelegram.status)
+        assertTrue(sent.isEmpty())
     }
 
     @Test
@@ -381,18 +419,51 @@ class PatientSignInRoutesTest {
     }
 
     @Test
-    fun `the Telegram patient and the app patient are one patient`() = testApplication {
+    fun `someone who already uses the Telegram bot signs in to the app as the same patient`() = testApplication {
         installApp()
         val c = clinic("si-tg-one", telegramBot = "clinic_test_bot")
+        // A real Telegram patient first: an ordinary turn opens a session, which
+        // makes the patient through SessionRepo, not through the sign-in.
+        assertEquals(HttpStatusCode.OK, telegramTurn(c.slug, "888", text = "/start").status)
+        assertNotNull(sessionRepo.findActiveSession(c.id, "TELEGRAM", "888"), "the Telegram turn must open a session")
+        val before = patients.findPatientId(ExternalIdentity(IdentityKind.TELEGRAM, "888"))
+        assertNotNull(before, "the session must have made the Telegram patient")
+
         val start = started(c.slug, """{"channel":"telegram"}""")
         telegramTurn(c.slug, "888", text = "/start ${start.getValue("telegram_link").jsonPrimitive.content.substringAfter("start=")}")
-
         val token = redeemed(start.getValue("request_id").jsonPrimitive.content)
 
-        val viaTelegram = patients.findPatientId(ExternalIdentity(IdentityKind.TELEGRAM, "888"))
-        val viaAccount = patients.findPatientId(ExternalIdentity(IdentityKind.PATIENT_ACCOUNT, token.accountId))
-        assertNotNull(viaTelegram)
-        assertEquals(viaTelegram, viaAccount)
+        assertEquals(before, patients.findPatientId(ExternalIdentity(IdentityKind.PATIENT_ACCOUNT, token.accountId)))
+    }
+
+    @Test
+    fun `a group chat can neither approve a sign-in nor take one back`() = testApplication {
+        installApp()
+        val c = clinic("si-tg-group", telegramBot = "clinic_test_bot")
+        val start = started(c.slug, """{"channel":"telegram"}""")
+        val payload = start.getValue("telegram_link").jsonPrimitive.content.substringAfter("start=")
+
+        val fromGroup = telegramTurn(c.slug, "-100123", text = "/start $payload")
+
+        assertTrue(fromGroup.bodyAsText().contains("\"SignInExpired\""), fromGroup.bodyAsText())
+        assertTrue(poll(start.getValue("request_id").jsonPrimitive.content).bodyAsText().contains("pending"))
+    }
+
+    @Test
+    fun `a revoke that lands before the token is recorded wins, and the poll gets nothing`() {
+        val db = PostgresTestSupport.database()
+        val signIns = PatientSignInRepo(db)
+        val c = clinic("si-race")
+        val now = Instant.now()
+        val id = signIns.insert(
+            c.id, com.symptree.core.db.SignInChannel.TELEGRAM, "req-hash", "link-hash", null, "ru", now.plusSeconds(600),
+        )
+        signIns.approve("link-hash", com.symptree.core.db.SignInChannel.TELEGRAM, c.id, ExternalIdentity(IdentityKind.TELEGRAM, "42"), now)
+        assertTrue(signIns.poll("req-hash", now) is com.symptree.core.db.SignInPoll.Redeemed)
+
+        assertEquals(0L, signIns.cancelFromTelegram(id, c.id, "42", now), "no token recorded yet")
+
+        assertFalse(signIns.attachToken(id, tokenId = 1), "a cancelled sign-in must not take the token")
     }
 
     @Test
@@ -439,8 +510,30 @@ class PatientSignInRoutesTest {
 
         val resp = start(c.slug, """{"channel":"telegram"}""")
 
-        assertEquals(HttpStatusCode.ServiceUnavailable, resp.status)
-        assertTrue(resp.bodyAsText().contains("sign_in_unavailable"))
+        assertEquals(HttpStatusCode.Conflict, resp.status)
+        assertTrue(resp.bodyAsText().contains("telegram_sign_in_unavailable"))
+    }
+
+    @Test
+    fun `without the secret an unknown clinic answers as the token does, telling nothing of the clinic`() = testApplication {
+        installApp()
+        val c = clinic("si-noclinic")
+        val patient = emailSignIn(c.slug, "nc@example.com")
+
+        assertEquals(HttpStatusCode.Unauthorized, appTurn("no-such-clinic", patient.accountId, token = null).status)
+        assertEquals(HttpStatusCode.Forbidden, appTurn("no-such-clinic", patient.accountId, patient.token).status)
+        assertEquals(HttpStatusCode.NotFound, appTurn("no-such-clinic", "555", token = null, withSecret = secret, platform = "TELEGRAM").status)
+    }
+
+    @Test
+    fun `X-Real-IP names the client only when the peer is a trusted proxy`() = testApplication {
+        val limits = SignInLimits(readsPerClient = SlidingWindowRateLimiter(1, Duration.ofMinutes(1)))
+        installApp(limits = limits)
+
+        client.post("/api/v1/patient-sign-in/poll") { header("X-Real-IP", "203.0.113.1"); setBody("{}") }
+        val forged = client.post("/api/v1/patient-sign-in/poll") { header("X-Real-IP", "203.0.113.2"); setBody("{}") }
+
+        assertEquals(HttpStatusCode.TooManyRequests, forged.status, "an untrusted peer's X-Real-IP must not open a new bucket")
     }
 
     // ---------- rate limits ----------

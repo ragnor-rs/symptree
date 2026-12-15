@@ -7,12 +7,13 @@ import jakarta.mail.Session
 import jakarta.mail.Transport
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
+import java.time.Duration
 import java.util.Properties
 
 /** Sends a sign-in link to an email address (issue #35). */
 fun interface SignInMailer {
-    /** Mail [link] to [to] for signing in to [clinicName]'s app, worded in [language]. */
-    fun send(to: String, clinicName: String, link: String, language: String)
+    /** Mail [link], good for [validFor], to [to] for signing in to [clinicName]'s app, worded in [language]. */
+    fun send(to: String, clinicName: String, link: String, language: String, validFor: Duration)
 }
 
 /** SMTP settings, all of which `CoreConfig.fromEnv` reads together or not at all. */
@@ -44,13 +45,17 @@ class SmtpSignInMailer(private val settings: SmtpSettings) : SignInMailer {
         },
     )
 
-    override fun send(to: String, clinicName: String, link: String, language: String) {
+    override fun send(to: String, clinicName: String, link: String, language: String, validFor: Duration) {
         val text = SignInTexts.forLanguage(language)
+        val body = text.mailBody
+            .replace("{clinic}", clinicName)
+            .replace("{link}", link)
+            .replace("{minutes}", validFor.toMinutes().toString())
         val message = MimeMessage(session).apply {
             setFrom(InternetAddress(settings.from))
             setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, true))
             setSubject(text.mailSubject.replace("{clinic}", clinicName), Charsets.UTF_8.name())
-            setText(text.mailBody.replace("{clinic}", clinicName).replace("{link}", link), Charsets.UTF_8.name())
+            setText(body, Charsets.UTF_8.name())
         }
         Transport.send(message)
     }

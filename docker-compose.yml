@@ -81,6 +81,9 @@ services:
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - SMTP_FROM=${SMTP_FROM}
       - SMTP_STARTTLS=${SMTP_STARTTLS}
+      # The admin panel's nginx proxies /api/ and names the client in X-Real-IP;
+      # no other peer may (issue #35's sign-in rate limits).
+      - TRUSTED_PROXIES=admin-panel
     ports:
       - "8080:8080"
     volumes:
