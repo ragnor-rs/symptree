@@ -1,18 +1,19 @@
 package com.symptree.core.llm
 
-import com.symptree.core.symptomizer.QuestionNode
 import com.openai.client.OpenAIClient
 import com.openai.client.okhttp.OpenAIOkHttpClient
 import com.openai.core.JsonValue
 import com.openai.models.ChatModel
 import com.openai.models.ResponseFormatJsonSchema
 import com.openai.models.chat.completions.ChatCompletionCreateParams
+import com.symptree.core.model.Languages
+import com.symptree.core.symptomizer.QuestionNode
+import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.time.Duration
 
 /** The tokens one completion was billed for, as the provider reports them. */
 data class TokenUsage(val promptTokens: Long, val completionTokens: Long)
@@ -215,7 +216,7 @@ class OpenAiLlmRouterClient(
             name = "option_mapping",
             schemaProps = schemaProps,
         )
-        val questionText = node.text[language] ?: node.text["ru"] ?: node.text.values.firstOrNull().orEmpty()
+        val questionText = Languages.pick(node.text, language)
         val systemPrompt = buildString {
             append("You map a user's free-form answer to one of the option values for the question: ")
             append(questionText)

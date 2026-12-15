@@ -54,6 +54,25 @@ class AlgorithmRepo(private val database: PostgresDatabase) {
         }
     }
 
+    /**
+     * Rewrites the metadata + tree of row [id] with [algorithm]'s, keeping the row (and so every
+     * clinic enablement and session pointing at it). Only the seed uses it, to bring a seeded row
+     * up to the languages the platform requires (issue #49).
+     */
+    fun replaceContent(id: Long, algorithm: Algorithm) {
+        val metadataJson = AlgorithmJson.instance.encodeToString(AlgorithmMetadata.serializer(), algorithm.metadata)
+        val treeJson = AlgorithmJson.instance.encodeToString(Algorithm.serializer(), algorithm)
+        database.getConnection().use { conn ->
+            conn.prepareStatement("UPDATE algorithms SET metadata = ?::jsonb, tree = ?::jsonb WHERE id = ?").use { ps ->
+                ps.setString(1, metadataJson)
+                ps.setString(2, treeJson)
+                ps.setLong(3, id)
+                check(ps.executeUpdate() == 1) { "no algorithm row $id to replace" }
+            }
+        }
+        log.info("algorithm content replaced id={} key={} version={}", id, algorithm.algorithmId, algorithm.version)
+    }
+
     // platform-admin only — global catalog lookup, no clinic_id
     fun findByKeyAndVersion(algorithmKey: String, version: String): Long? {
         database.getConnection().use { conn ->

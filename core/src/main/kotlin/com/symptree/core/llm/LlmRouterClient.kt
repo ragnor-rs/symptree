@@ -1,5 +1,6 @@
 package com.symptree.core.llm
 
+import com.symptree.core.model.Languages
 import com.symptree.core.symptomizer.Algorithm
 import com.symptree.core.symptomizer.QuestionNode
 
@@ -135,14 +136,12 @@ data class AlgorithmCandidate(
     companion object {
         /**
          * The candidate [algorithm] is offered as under row [id], named in
-         * [language] — falling back to Russian, then to any name it carries.
+         * [language] by [Languages.pick].
          */
         fun of(id: Long, algorithm: Algorithm, language: String): AlgorithmCandidate =
             AlgorithmCandidate(
                 id = id,
-                displayName = algorithm.metadata.name[language]
-                    ?: algorithm.metadata.name["ru"]
-                    ?: algorithm.metadata.name.values.firstOrNull().orEmpty(),
+                displayName = Languages.pick(algorithm.metadata.name, language),
                 category = algorithm.metadata.category,
             )
     }

@@ -40,7 +40,7 @@ else
     echo "clinic '$SLUG' already exists (HTTP $status)"
 fi
 
-# 2. Trees: inserted the way the seed loader inserts, skipped when present.
+# 2. Trees: inserted, or their text refreshed where the same version is already present.
 python3 -I - "$TREES"/*.json <<'PY' | "${PSQL[@]}"
 import json, sys
 for path in sys.argv[1:]:
@@ -48,9 +48,8 @@ for path in sys.argv[1:]:
     d = json.loads(raw)
     meta = json.dumps(d["metadata"], ensure_ascii=False)
     print(f"INSERT INTO algorithms (algorithm_key, version, metadata, tree, is_active) "
-          f"SELECT '{d['algorithm_id']}', '{d['version']}', $m${meta}$m$::jsonb, $t${raw}$t$::jsonb, TRUE "
-          f"WHERE NOT EXISTS (SELECT 1 FROM algorithms WHERE algorithm_key = '{d['algorithm_id']}' "
-          f"AND version = '{d['version']}');")
+          f"VALUES ('{d['algorithm_id']}', '{d['version']}', $m${meta}$m$::jsonb, $t${raw}$t$::jsonb, TRUE) "
+          f"ON CONFLICT (algorithm_key, version) DO UPDATE SET metadata = EXCLUDED.metadata, tree = EXCLUDED.tree;")
 PY
 for f in "$TREES"/*.json; do
     key=$(json 'd["algorithm_id"]' < "$f")

@@ -197,7 +197,7 @@ class BotIngressRoutesTest {
     }
 
     @Test
-    fun `tree text missing in the session language falls back to Russian, not English`() = testApplication {
+    fun `tree text missing in the session language falls back to Russian`() = testApplication {
         val (clinic, _) = Fixtures.fixtureClinic(
             clinicRepo,
             slug = "ru-fallback",

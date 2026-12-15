@@ -191,7 +191,7 @@ class IngressRendererTest {
     @Test
     fun `ConsentRequest asks in EN, names the clinic, and offers give and refuse`() {
         val m = menu(renderer.render("en", IngressOutcome.ConsentRequest("Health Clinic")).single())
-        assertTrue(m.text.contains("The clinic «Health Clinic»"), "the request names the clinic; got ${m.text}")
+        assertTrue(m.text.contains("Health Clinic will process"), "the request names the clinic; got ${m.text}")
         assertTrue(m.text.contains("Do you consent"), "the request asks for consent in English; got ${m.text}")
         assertTrue(m.text.contains("information about your health"), "and says health data is what is processed; got ${m.text}")
         assertEquals(
@@ -208,7 +208,7 @@ class IngressRendererTest {
         val ru = menu(renderer.render("ru", IngressOutcome.SignedIn("Клиника Здоровье", 42)).single())
         val en = menu(renderer.render("en", IngressOutcome.SignedIn("Health Clinic", 42)).single())
         assertTrue(ru.text.contains("«Клиника Здоровье»") && ru.text.contains("вошли"), "got ${ru.text}")
-        assertTrue(en.text.contains("«Health Clinic»") && en.text.contains("signed in"), "got ${en.text}")
+        assertTrue(en.text.contains("signed in to the Health Clinic app"), "got ${en.text}")
         assertEquals(listOf(MenuOption("signin:revoke:42", "Это не я — выйти")), ru.options)
         assertEquals(listOf(MenuOption("signin:revoke:42", "This wasn't me — sign out")), en.options)
     }

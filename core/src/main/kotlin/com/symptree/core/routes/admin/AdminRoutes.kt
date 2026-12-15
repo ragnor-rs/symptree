@@ -8,11 +8,12 @@ import com.symptree.core.db.AlgorithmRepo
 import com.symptree.core.db.BookingRepo
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.ClinicUserRepo
-import com.symptree.core.db.DoctorRepo
 import com.symptree.core.db.ConsentLedger
+import com.symptree.core.db.DoctorRepo
 import com.symptree.core.db.SessionRepo
 import com.symptree.core.model.Clinic
 import com.symptree.core.model.Doctor
+import com.symptree.core.model.Languages
 import com.symptree.core.model.NewDoctor
 import com.symptree.core.model.Platform
 import com.symptree.core.model.timezone
@@ -34,6 +35,12 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeParseException
+import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -43,12 +50,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
-import java.security.MessageDigest
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeParseException
-import java.util.UUID
 
 /**
  * Sends a semantic `booking-cancelled` notification to the patient (the admin
@@ -327,7 +328,7 @@ private const val DEFAULT_MIN_LEAD_HOURS = 24
 private const val MIN_LEAD_HOURS_MAX = 168
 
 // The platform-supported language set; allowed_languages must be a subset of this.
-private val SUPPORTED_LANGUAGES = setOf("ru", "en")
+private val SUPPORTED_LANGUAGES = Languages.SUPPORTED
 
 /**
  * Mounts the clinic-admin panel REST surface under `/api/v1/admin` (FR-MG7TSR).
@@ -867,9 +868,8 @@ private fun mergeSettingsIntoConfig(base: JsonObject, req: ClinicSettingsUpdateR
     }
 }
 
-/** Algorithm-authored multilingual text → the session language, falling back to Russian, then to any text. */
-private fun localize(map: Map<String, String>, lang: String): String =
-    map[lang] ?: map["ru"] ?: map.values.firstOrNull() ?: ""
+/** Algorithm-authored multilingual text → the session language, by [Languages.pick]. */
+private fun localize(map: Map<String, String>, lang: String): String = Languages.pick(map, lang)
 
 /**
  * Re-reads the `{id}` session scoped to the token's clinic for the DETAIL

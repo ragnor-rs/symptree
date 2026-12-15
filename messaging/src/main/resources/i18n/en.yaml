@@ -15,8 +15,8 @@ bot.welcome.goal.service_info: "ℹ️ Learn about services"
 bot.welcome.unknown_goal: "I couldn't recognise your choice. Please pick an option from the menu."
 
 # --- Consent to process health data (asked before anything else) --------------
-bot.consent.request: "Before we continue, we need your consent.\n\nThe clinic «{clinic}» will process your personal data, including the information about your health that you share in this chat, to find you a doctor and book your appointment.\n\nYou can withdraw consent at any time with the /consent command.\n\nDo you consent to the processing of this data?"
-bot.signin.done: "✅ You have signed in to the «{clinic}» clinic app. Return to the app."
+bot.consent.request: "Before we continue, we need your consent.\n\n{clinic} will process your personal data, including the information about your health that you share in this chat, to find you a doctor and book your appointment.\n\nYou can withdraw consent at any time with the /consent command.\n\nDo you consent to the processing of this data?"
+bot.signin.done: "✅ You have signed in to the {clinic} app. Return to the app."
 bot.signin.revoke: "This wasn't me — sign out"
 bot.signin.expired: "The sign-in link is invalid or has expired. Start signing in again from the app."
 bot.signin.revoked: "Sign-in cancelled: the app has signed out of your account."

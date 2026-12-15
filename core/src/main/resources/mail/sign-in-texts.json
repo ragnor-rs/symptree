@@ -10,9 +10,9 @@
   },
   "en": {
     "mailSubject": "Sign in to the {clinic} app",
-    "mailBody": "To sign in to the {clinic} app, open this link and press \"Sign in\":\n\n{link}\n\nThe link works for {minutes} minutes. If you did not start signing in yourself, press nothing and ignore this email.",
+    "mailBody": "To sign in to the {clinic} app, open this link and click \"Sign in\":\n\n{link}\n\nThe link is valid for {minutes} minutes. If you did not start this sign-in, do not click anything and ignore this email.",
     "pageTitle": "Sign in",
-    "pageConfirm": "Sign in to the {clinic} app? Press only if you started signing in to the app yourself.",
+    "pageConfirm": "Sign in to the {clinic} app? Only continue if you started signing in to the app yourself.",
     "pageButton": "Sign in",
     "pageDone": "Done. Go back to the app.",
     "pageExpired": "This link is invalid or has expired. Start signing in again in the app."

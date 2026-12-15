@@ -3,6 +3,10 @@ package com.symptree.core.routes
 import com.symptree.core.db.ClinicRepo
 import com.symptree.core.db.PatientIdentity
 import com.symptree.core.llm.LlmRejectedException
+import com.symptree.core.model.Clinic
+import com.symptree.core.model.Languages
+import com.symptree.core.model.Platform
+import com.symptree.core.model.timezone
 import com.symptree.core.patient.PatientSignInService
 import com.symptree.core.symptomizer.ConclusionNode
 import com.symptree.core.symptomizer.LanguageNotAllowedException
@@ -10,9 +14,6 @@ import com.symptree.core.symptomizer.PromptOption
 import com.symptree.core.symptomizer.Session
 import com.symptree.core.symptomizer.SessionService
 import com.symptree.core.symptomizer.StepResult
-import com.symptree.core.model.Clinic
-import com.symptree.core.model.Platform
-import com.symptree.core.model.timezone
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -21,8 +22,8 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import kotlinx.serialization.Serializable
 import java.security.MessageDigest
+import kotlinx.serialization.Serializable
 
 @Serializable
 private data class BotIngressErrorResponse(val error: String, val detail: String? = null)
@@ -501,6 +502,5 @@ private fun LlmRejectedException.Reason.toWire(): RejectReason = when (this) {
 private fun List<PromptOption>.toOptionDtos(lang: String): List<OptionDto> =
     map { OptionDto(value = it.value, label = localize(it.label, lang)) }
 
-/** Algorithm-authored multilingual text → the session language, falling back to Russian, then to any text. */
-private fun localize(map: Map<String, String>, lang: String): String =
-    map[lang] ?: map["ru"] ?: map.values.firstOrNull() ?: ""
+/** Algorithm-authored multilingual text → the session language, by [Languages.pick]. */
+private fun localize(map: Map<String, String>, lang: String): String = Languages.pick(map, lang)

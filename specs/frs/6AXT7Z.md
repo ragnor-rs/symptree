@@ -22,8 +22,8 @@ References: FR-FXJEVE (the clinic Settings page + `GET`/`PUT /api/v1/admin/clini
 - AC-6AXT7Z.3: Validation (422, no write): each language value is a string within a max length (e.g. ≤ 2000 chars — within one Telegram message); keys outside the platform language set `{ru, en}` are rejected. Both languages empty is allowed (clears the blurb).
 - AC-6AXT7Z.4: The admin Settings page (FR-FXJEVE) gains a `service_info` editor — one multi-line text field per language (RU + EN), shown editable for admins and read-only for operators, saved via the existing single Save. Localized labels via the SPA i18n bundle; no hardcoded Cyrillic.
 - AC-6AXT7Z.5: Tapping the `service_info` welcome goal no longer returns `SERVICE_INFO_COMING_SOON`. When the clinic has non-empty `service_info` for the patient's session language, core returns a new semantic outcome carrying that text, and `messaging` renders it as a plain text message (the blurb is clinic-authored content, rendered verbatim — FR-VWRNDR).
-- AC-6AXT7Z.6: When `service_info` for the patient's language is empty/missing, the bot falls back to the existing `bot.faq.coming_soon` message (no new "empty" string) — so an un-configured clinic behaves exactly as today.
-- AC-6AXT7Z.7: Language selection follows the patient's session language; a clinic that filled only `ru` and an `en` patient gets the fallback (AC.6), not the `ru` text — the blurb is never shown in the wrong language.
+- AC-6AXT7Z.6: When `service_info` is empty/missing both for the patient's language and for Russian, the bot falls back to the existing `bot.faq.coming_soon` message (no new "empty" string) — so an un-configured clinic behaves exactly as today.
+- AC-6AXT7Z.7: Language selection follows the patient's session language; a clinic that filled only `ru` and an `en` patient gets the `ru` text — Russian is the platform fallback (requirements.md § 2.2); the coming-soon fallback (AC.6) is for a clinic that filled neither.
 
 ## Technical Design
 
@@ -49,7 +49,7 @@ Framework: JUnit 5 + `ktor-server-test-host` (core); Vitest + Testing Library (a
 
 **Backend**
 - `ClinicSettingsRoutesTest` (extends FR-FXJEVE's): GET returns `service_info` (empty default + configured value); admin PUT round-trips `service_info` merged into `config.preferences` while preserving the other settings keys (AC.1/.2); operator PUT 403 (reuses FXJEVE gate); 422 on over-length / non-`{ru,en}` key (AC.3).
-- `BotIngressRoutes` test: `goal:service_info` with non-empty `service_info[lang]` returns the `ServiceInfo` outcome carrying that exact text (AC.5); empty/missing → the existing coming-soon outcome (AC.6); an `en` patient on a `ru`-only clinic gets the fallback, never the `ru` text (AC.7).
+- `BotIngressRoutes` test: `goal:service_info` with non-empty `service_info[lang]` returns the `ServiceInfo` outcome carrying that exact text (AC.5); empty/missing → the existing coming-soon outcome (AC.6); an `en` patient on a `ru`-only clinic gets the `ru` text (the platform fallback) (AC.7).
 
 **Frontend**
 - `SettingsForm` renders an editable per-language service-info textarea for admins, read-only for operators (AC.4); saving includes `service_info` in the PUT body (no `clinic_id`).
