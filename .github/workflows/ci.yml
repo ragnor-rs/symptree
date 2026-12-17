@@ -27,6 +27,18 @@ jobs:
           cache: npm
           cache-dependency-path: admin-panel/package-lock.json
 
+      # Go is NOT optional either: mcp-gateway's `test` task runs go vet,
+      # golangci-lint, the no-database-driver check and go test (FR-QS8646).
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: mcp-gateway/go.mod
+          cache-dependency-path: mcp-gateway/go.mod
+
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.16.0
+          install-only: true
+
       - uses: gradle/actions/setup-gradle@v4
 
       # The integration tests start Postgres via Testcontainers, which needs a

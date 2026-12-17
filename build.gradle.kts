@@ -9,9 +9,11 @@ plugins {
 group = "com.symptree"
 version = "0.3.0"
 
-// admin-panel is a Node/Vite SPA (FR-XKH348) — it owns its own build.gradle.kts
-// (base + Exec tasks) and must NOT get the Kotlin/detekt/dep-analysis plugins.
-configure(subprojects.filter { it.name != "admin-panel" }) {
+// admin-panel (Node/Vite SPA, FR-XKH348) and mcp-gateway (Go, FR-QS8646) own
+// their build.gradle.kts (base + Exec tasks) and must NOT get the
+// Kotlin/detekt/dep-analysis plugins.
+val nonJvmModules = setOf("admin-panel", "mcp-gateway")
+configure(subprojects.filter { it.name !in nonJvmModules }) {
     repositories {
         mavenCentral()
         maven("https://jitpack.io")

@@ -20,3 +20,4 @@ rootProject.name = "symptree"
 include("core")
 include("messaging")
 include("admin-panel") // Node/Vite SPA — driven via Exec tasks, not the Kotlin plugins (FR-XKH348)
+include("mcp-gateway") // Go MCP server — driven via Exec tasks, not the Kotlin plugins (FR-QS8646)
