@@ -27,8 +27,7 @@ import kotlin.test.assertTrue
  * AC-W3WDWH.1 — every `MessagingPort` method on `TelegramAdapter` is wired against
  * the kotlin-telegram-bot library and produces the expected Bot API call.
  *
- * The `Bot` is constructed externally (mirroring the MMP-sibling pattern of
- * dependency-injecting the library handle) and pointed at a MockWebServer so
+ * The `Bot` is constructed externally (the library handle is injected) and pointed at a MockWebServer so
  * tests can assert on the Bot API request shape without bypassing the library.
  *
  * The library URL-encodes form bodies, so `reply_markup` arrives as a

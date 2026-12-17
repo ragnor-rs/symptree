@@ -32,7 +32,7 @@ symptree/
 ├── build.gradle.kts              # Root: applies kotlin/detekt/dep-analysis to subprojects
 ├── settings.gradle.kts           # Plugin mgmt + include("core"), include("messaging")
 ├── gradle.properties
-├── detekt.yml                    # Relaxed style rules (copied from MMP reference)
+├── detekt.yml                    # Relaxed style rules
 ├── database/                     # M2: Postgres migrations (flat NN-migrate-<slug>.sql)
 │   ├── 01-migrate-clinics.sql
 │   ├── 02-migrate-algorithms.sql
@@ -136,10 +136,10 @@ The `messaging` module does NOT depend on `core`. They communicate over HTTP onl
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| ORM | None — raw JDBC | Matches MMP-reference style; SQL stays grep-able; no ORM cache pitfalls. |
+| ORM | None — raw JDBC | SQL stays grep-able; no ORM cache pitfalls. |
 | Connection pool | None initially | Add HikariCP when measured load demands it. |
 | DI framework | None — hand-wired in `main()` | Two modules too small for Koin/Dagger overhead. |
-| Bot/backend coupling | HTTP only | Mirrors MMP `dressmibot ↔ backend` split. Independent deploy/scale. |
+| Bot/backend coupling | HTTP only | Independent deploy/scale; the bot has no compile-time dependency on core. |
 | Bot platform abstraction | `port/MessagingPort` + per-platform `adapter/` | Adding a new platform = one adapter file, zero handler changes. |
 | Serialization | `kotlinx-serialization-json` | Idiomatic Kotlin; multiplatform-ready. |
 | Multi-tenancy | `clinic_id` carried explicitly on every row + every request | No row-level security in Postgres yet; enforced in the route boundary and the repo signatures. |
@@ -682,9 +682,9 @@ See `specs/testing-spec.md`.
 
 | Decision | Options Considered | Choice | Rationale |
 |----------|---------------------|--------|-----------|
-| Backend framework | Ktor 3.x, Spring Boot, Micronaut | **Ktor 3.x** | Lightweight, Kotlin-native, matches MMP reference. No annotation magic. |
-| Persistence | Raw JDBC, Exposed, jOOQ, Hibernate | **Raw JDBC** | Matches MMP. SQL stays grep-able. |
-| Bot/backend transport | shared library, gRPC, HTTP/JSON | **HTTP/JSON** | Independent deploy/scale. Matches MMP `dressmibot` pattern. |
+| Backend framework | Ktor 3.x, Spring Boot, Micronaut | **Ktor 3.x** | Lightweight, Kotlin-native. No annotation magic. |
+| Persistence | Raw JDBC, Exposed, jOOQ, Hibernate | **Raw JDBC** | SQL stays grep-able. |
+| Bot/backend transport | shared library, gRPC, HTTP/JSON | **HTTP/JSON** | Independent deploy/scale. |
 | Bot platform abstraction | per-platform handlers, MessagingPort | **MessagingPort** | One handler tree, N adapters. |
 | JSON lib | Jackson, Gson, kotlinx-serialization | **kotlinx-serialization** | Idiomatic Kotlin; compile-time type safety. |
 | LLM provider | direct OpenAI, direct Claude, port + default | **Port + OpenAI default** | Spec §14.5.2 keeps the door open for swap to Claude/Llama. Port shape locks the contract. |
@@ -697,7 +697,7 @@ See `specs/testing-spec.md`.
 | Admin panel stack | Ktor SSR+htmx, Vite SPA, Compose-for-Web | **Vite SPA over REST** | Richer UI, conventional, mirrors bot↔core decoupling; Node toolchain isolated. |
 | Admin panel SPA framework (FR-XKH348) | React + TypeScript, Svelte + TypeScript | **React + TypeScript + Vite** | FR-XKH348 default; ecosystem/hiring depth. Either was AC-acceptable (ACs are framework-agnostic). Stack: React 19 + react-router + Vitest + Testing Library; no UI framework dependency (plain CSS). |
 | Admin panel serving topology (FR-XKH348) | served by `core` static route, separate static host, CDN | **Static host (any) — `dist/` is plain static assets** | Keeps the runtime boundary clean (HTTP only, no `core` compile coupling). `npm run build` → `admin-panel/dist/`; a `core` static route is an additive option later. |
-| Admin panel build integration (FR-XKH348) | standalone Node toolchain (CI-only), Gradle module via Exec tasks | **Gradle module via Exec tasks** (mirrors MMP `frontend`) | `include("admin-panel")` with a `base`-plugin `build.gradle.kts` that drives `npm ci` / `npm run build` / `npm test` as `Exec` tasks wired to the `assemble` / `check` lifecycle. The root build excludes it from the Kotlin/detekt/dep-analysis plugins. So `./gradlew build` builds the SPA and `./gradlew test` runs its Vitest suite — the panel is part of the project gate (no Kotlin/compile coupling; HTTP-only at runtime). Requires Node ≥ 20 + npm on the build host. |
+| Admin panel build integration (FR-XKH348) | standalone Node toolchain (CI-only), Gradle module via Exec tasks | **Gradle module via Exec tasks** | `include("admin-panel")` with a `base`-plugin `build.gradle.kts` that drives `npm ci` / `npm run build` / `npm test` as `Exec` tasks wired to the `assemble` / `check` lifecycle. The root build excludes it from the Kotlin/detekt/dep-analysis plugins. So `./gradlew build` builds the SPA and `./gradlew test` runs its Vitest suite — the panel is part of the project gate (no Kotlin/compile coupling; HTTP-only at runtime). Requires Node ≥ 20 + npm on the build host. |
 | Admin panel read surface (FR-XKH348) | pure client of FR-MG7TSR, extend the admin REST surface | **Two additive read endpoints** | MG7TSR's session-detail carried no conclusion and exposed no specialist-code source, so AC-XKH348.3/.5 were infeasible as a pure client. Added `GET /api/v1/admin/sessions/{id}` → semantic `conclusion` block + `GET /api/v1/admin/specialist-codes`. Both emit **semantic DTOs only** (FR-VWRNDR): urgency/clinic-action/specialist as codes; algorithm-authored diagnosis/action/tests text localized by `core` to the session language; the SPA owns all chrome i18n. Supersedes XKH348's original "no new backend coupling" note. |
 | Clinic-user token | opaque DB session, signed JWT (auth0 java-jwt), hand-rolled HS256 | **Hand-rolled HS256 bearer (FR-MG7TSR)** | Stateless, no session table; `clinic_id` is a claim, never read from the request path. A JWT-shaped token (`base64url(header).base64url(claims).base64url(HMAC-SHA256)`) over a kotlinx-serialized claims payload via `javax.crypto.Mac` — no JWT library, so no transitive Jackson pulled into the shadowJar against the project's kotlinx-only JSON stance. Constant-time signature compare; secret + TTL from `CoreConfig` (`ADMIN_TOKEN_SECRET` / `ADMIN_TOKEN_TTL_MINUTES`). |
 | MCP gateway language and toolchain (FR-QS8646) | Kotlin MCP SDK in a third JVM module, Go with the official SDK | **Go, on `modelcontextprotocol/go-sdk`, integrated through Gradle `Exec` tasks** | Owner decision, recorded under issue #10. The gateway shares no code with `core` (HTTP only, DTOs mirrored by hand and held by the golden fixtures), so its language is free of the JVM modules. Go is the project's third toolchain after Kotlin and Node, and it is integrated the way Node is: a `base`-plugin Gradle module `mcp-gateway`, excluded from the Kotlin/detekt/dep-analysis plugins, drives the Go checks AC-QS8646.10 names as `Exec` tasks. `./gradlew detekt test` does not run `check`, so each of those tasks is registered under, or made a dependency of, a task that command runs (the admin panel's Vitest task is named `test` for the same reason). That keeps `./gradlew detekt test` the single gate. Requires the Go toolchain and its linter on the build host. |

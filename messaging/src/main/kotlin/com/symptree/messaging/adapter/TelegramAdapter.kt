@@ -24,8 +24,8 @@ private const val INLINE_ROW_SIZE = 3
  * library. Converts platform-agnostic operations into Bot API calls.
  *
  * The [bot] instance is constructed externally (typically in `MessagingMain`)
- * with the production Telegram URL, or by tests with a MockWebServer URL —
- * mirrors the canonical MMP-sibling pattern (`../MMP/dressmibot/adapter/TelegramAdapter.kt`).
+ * with the production Telegram URL, or by tests with a MockWebServer URL, so the
+ * library handle is injected rather than built here.
  */
 class TelegramAdapter(
     private val bot: Bot,
@@ -39,7 +39,7 @@ class TelegramAdapter(
                 return@withContext
             }
             // No parseMode — i18n catalog strings are plain text. The
-            // markdown-with-fallback pattern (MMP-ported) had a duplicate-send
+            // earlier markdown-with-fallback pattern had a duplicate-send
             // bug: when the lib's response parser returned null on a send that
             // had succeeded on the wire, the fallback would fire a second send
             // and Telegram delivered both messages. Drop the fallback; reinstate
