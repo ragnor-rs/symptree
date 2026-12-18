@@ -1,5 +1,12 @@
 package ingress
 
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+)
+
 type GoalKey string
 
 const (
@@ -16,4 +23,20 @@ type Welcome struct {
 type OutcomeEnvelope struct {
 	Lang     string    `json:"lang"`
 	Outcomes []Welcome `json:"outcomes"`
+}
+
+func Decode(data []byte) (OutcomeEnvelope, error) {
+	var envelope OutcomeEnvelope
+
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(&envelope)
+
+	if err != nil {
+		return OutcomeEnvelope{}, err
+	} else if secondErr := dec.Decode(&envelope); !errors.Is(secondErr, io.EOF) {
+		return OutcomeEnvelope{}, errors.New("extra content not allowed")
+	}
+
+	return envelope, nil
 }

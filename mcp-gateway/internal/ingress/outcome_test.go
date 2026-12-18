@@ -17,7 +17,7 @@ func TestWelcome(t *testing.T) {
 	}
 
 	if w.Type != "Welcome" {
-		t.Errorf("Type got %q, want %q", w.Type, "Welcome")
+		t.Errorf("Type: got %q, want %q", w.Type, "Welcome")
 	}
 
 	if len(w.Goals) == 0 {
@@ -41,8 +41,8 @@ func TestWelcomeFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var envelope OutcomeEnvelope
-	if err := json.Unmarshal(data, &envelope); err != nil {
+	envelope, err := Decode(data)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,5 +56,21 @@ func TestWelcomeFixture(t *testing.T) {
 
 	if envelope.Outcomes[0].Type != "Welcome" {
 		t.Errorf("envelope.Outcomes[0].Type: got %q, want %q", envelope.Outcomes[0].Type, "Welcome")
+	}
+}
+
+func TestDecodeRejectsUnknownField(t *testing.T) {
+	data := []byte(`{"lang": "ru", "extra": 1, "outcomes": [{"type": "Welcome", "goals": ["symptom_consultation", "appointment_booking", "service_info"]}]}`)
+	_, err := Decode(data)
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+}
+
+func TestDecodeRejectsTrailingData(t *testing.T) {
+	data := []byte(`{"lang": "ru", "outcomes": [{"type": "Welcome", "goals": ["symptom_consultation", "appointment_booking", "service_info"]}]} garbage`)
+	_, err := Decode(data)
+	if err == nil {
+		t.Fatal("expected error, got nil")
 	}
 }
