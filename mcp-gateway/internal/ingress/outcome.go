@@ -25,6 +25,18 @@ type OutcomeEnvelope struct {
 	Outcomes []Welcome `json:"outcomes"`
 }
 
+type Option struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type NextQuestion struct {
+	Type    string   `json:"type"`
+	NodeID  string   `json:"nodeId"`
+	Text    string   `json:"text"`
+	Options []Option `json:"options"`
+}
+
 func Decode(data []byte) (OutcomeEnvelope, error) {
 	var envelope OutcomeEnvelope
 
@@ -34,7 +46,7 @@ func Decode(data []byte) (OutcomeEnvelope, error) {
 
 	if err != nil {
 		return OutcomeEnvelope{}, err
-	} else if secondErr := dec.Decode(&envelope); !errors.Is(secondErr, io.EOF) {
+	} else if secondErr := dec.Decode(&struct{}{}); !errors.Is(secondErr, io.EOF) {
 		return OutcomeEnvelope{}, errors.New("extra content not allowed")
 	}
 

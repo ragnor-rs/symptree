@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 )
@@ -72,5 +73,27 @@ func TestDecodeRejectsTrailingData(t *testing.T) {
 	_, err := Decode(data)
 	if err == nil {
 		t.Fatal("expected error, got nil")
+	}
+}
+
+func TestNextQuestion(t *testing.T) {
+	data := []byte(`{"type": "NextQuestion", "nodeId": "q1", "text": "Есть ли температура?", "options": [{ "value": "yes", "label": "Да" }, { "value": "no",  "label": "Нет" }]}`)
+
+	var q NextQuestion
+	if err := json.Unmarshal(data, &q); err != nil {
+		t.Fatal(err)
+	}
+
+	want := NextQuestion{
+		Type:   "NextQuestion",
+		NodeID: "q1",
+		Text:   "Есть ли температура?",
+		Options: []Option{
+			{Value: "yes", Label: "Да"},
+			{Value: "no", Label: "Нет"},
+		},
+	}
+	if !reflect.DeepEqual(q, want) {
+		t.Errorf("got %+v\nwant %+v", q, want)
 	}
 }
