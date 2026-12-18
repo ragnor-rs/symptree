@@ -12,3 +12,8 @@ type Welcome struct {
 	Type  string    `json:"type"`
 	Goals []GoalKey `json:"goals"`
 }
+
+type OutcomeEnvelope struct {
+	Lang     string    `json:"lang"`
+	Outcomes []Welcome `json:"outcomes"`
+}
