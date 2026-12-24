@@ -140,14 +140,38 @@ branch_model:
     claimed_by: ./gradlew
     probe: null
     ttl: 1740
+  # The probe leaves out the stack of the tree that asks, so `enforce.py held` run in
+  # the tree holding the stack reports 0 for it; run it anywhere else to see the holder.
   - name: local compose stack
     cap: 1
     subject: tree
     claimed_by:
     - command: scripts/deploy.sh
-      args_match: --env[ =]local\b
-    probe: null
-    ttl: 120
+      args_match: '--env[ =]local\b'
+    - command: bash
+      args_match: '^(?:-\S+ )*(?:\S*/)?deploy\.sh (?:.* )?--env[ =]local\b'
+    - command: sh
+      args_match: '^(?:-\S+ )*(?:\S*/)?deploy\.sh (?:.* )?--env[ =]local\b'
+    - command: zsh
+      args_match: '^(?:-\S+ )*(?:\S*/)?deploy\.sh (?:.* )?--env[ =]local\b'
+    - command: docker
+      args_match: '^(?:-\S+ (?:[^-\s]\S* )?)*compose (?:-\S+ (?:[^-\s]\S* )?)*(?:up|start|restart|run|watch|scale)(?: |$)'
+    - command: docker-compose
+      args_match: '^(?:-\S+ (?:[^-\s]\S* )?)*(?:up|start|restart|run|watch|scale)(?: |$)'
+    - command: docker
+      args_match: '^(?:-\S+ (?:[^-\s]\S* )?)*(?:container )?(?:start|restart) (?:.* )?symptree-(?:postgres|core|messaging|admin-panel)(?: |$)'
+    probe: bash .claude/local-stack-holders.sh
+    probe_prints: holders
+    # An unanswered probe lets the call through unheld, so it gets the longest limit.
+    probe_timeout: 8
+    # A stack that is up never frees itself: a wait stops and names it.
+    standing:
+    - ^/
+    # Under the 600 s a foreground call may run, so a wait ends with its own answer.
+    wait_up_to: 540
+    wait_holds_for: 60
+    # A full start with warm caches takes about 35 s; the rest is room for a cold build.
+    ttl: 900
 context:
   artifacts:
     carrier: file
