@@ -14,6 +14,9 @@ host:
     triggers:
     - pull_request -> *
     - push -> main
+  - workflow: Governed documents
+    mirrors: python3 .mjolnir/documents.py
+    triggers: pull_request -> *
   runs:
     kind: github
 tracker:
