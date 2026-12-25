@@ -1,7 +1,7 @@
 // admin-panel — the clinic-admin Vite + React + TS SPA (FR-XKH348).
 // This module does NOT use Kotlin/JVM plugins; it drives the Node toolchain via
-// Exec tasks wired into the standard Gradle lifecycle, mirroring the MMP
-// `frontend` module. `./gradlew build` builds + tests the SPA; `./gradlew test`
+// Exec tasks wired into the standard Gradle lifecycle.
+// `./gradlew build` builds + tests the SPA; `./gradlew test`
 // runs its Vitest suite (so the panel is part of the project gate).
 
 plugins {
