@@ -33,8 +33,9 @@ daemon and a genuine failure:
 
 If you add behaviour, add a test for it in the same pull request.
 
-A pull request also runs a check over the project's Markdown documents, the
-links and tables in them included. It needs only Python 3:
+A pull request also checks the Markdown documents in the repository root, `docs/`
+and `admin-panel/`, the links and tables in them included. `specs/` and
+`contracts/` are not covered. The check needs only Python 3:
 
 ```bash
 python3 .mjolnir/documents.py
