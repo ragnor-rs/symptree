@@ -96,6 +96,8 @@ java -jar messaging/build/libs/messaging.jar
 
 (`./gradlew build` is the superset — it also runs `assemble` and `check`.)
 
+A pull request also runs `python3 .mjolnir/documents.py`, which checks the documents listed in `.claude/mjolnir.yaml`.
+
 ## Workflows
 
 **Bugfix:** `/report-issue → /debug → /implement → /tdd (auto) → /gate-check → /pr`
@@ -141,7 +143,7 @@ Branch types align with the Conventional Commits subjects below (`feat | fix | d
 
 ## Commit Convention
 
-All commits follow [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). ⚠️ **Nothing enforces this.** `.git/hooks/` holds only the stock samples, so the convention rests on whoever writes the commit.
+All commits follow [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). ⚠️ **Nothing enforces this.** The convention rests on whoever writes the commit. The one installed hook, `.git/hooks/commit-msg`, only takes tool credits out of the message; a clone does not carry it, and the toolkit's `install.py install` puts it back.
 
 **Subject** — `<type>(<scope>): <description>`, ≤ 72 characters.
 

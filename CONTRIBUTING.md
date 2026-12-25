@@ -33,6 +33,14 @@ daemon and a genuine failure:
 
 If you add behaviour, add a test for it in the same pull request.
 
+A pull request also checks the Markdown documents in the repository root, `docs/`
+and `admin-panel/`, the links and tables in them included. `specs/` and
+`contracts/` are not covered. The check needs only Python 3:
+
+```bash
+python3 .mjolnir/documents.py
+```
+
 The gate never calls a real LLM. Scoring the router against the real model is
 a separate, paid run outside the gate — see
 [docs/router-eval.md](docs/router-eval.md).
