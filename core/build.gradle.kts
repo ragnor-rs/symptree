@@ -105,9 +105,18 @@ tasks.register<Test>("routerEvalTest") {
     description = "Tests the router eval harness itself against a stand-in client (outside the gate)."
     testClassesDirs = evalTest.output.classesDirs
     classpath = evalTest.runtimeClasspath
-    // RouterEvalTest reads the shipped page, so an edit to it re-runs the tests.
-    inputs.file(rootProject.layout.projectDirectory.file("docs/router-eval.md"))
-        .withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) = Unit
+        override fun beforeTest(testDescriptor: TestDescriptor) = Unit
+        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) = Unit
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            if (suite.parent == null) {
+                println("executed ${result.testCount - result.skippedTestCount}")
+            }
+        }
+    })
 }
 
 tasks {
