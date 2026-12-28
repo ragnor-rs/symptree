@@ -217,7 +217,10 @@ executed:
   carrier: none
   absent_reason: No command reads a declared-versus-ran count for a run yet.
   revisit_when: The JUnit XML counts under */build/test-results are wired into a command.
-checks_local: []
+checks_local:
+- command: ./gradlew :core:routerEvalTest
+  proves: The router eval harness itself works against a stand-in client. The ordinary test tasks leave it out.
+  invalidate: ./gradlew :core:cleanRouterEvalTest
 already_run:
   never_guard: []
   escape: SYMPTREE_RUN_ANYWAY
@@ -307,6 +310,10 @@ test_tiers:
     started: automatic
     selects: 'Every JUnit test under core/ and messaging/ (the Testcontainers-backed ones start their own Postgres) plus the admin-panel Vitest suite: the aggregate ./gradlew test'
     workflow: CI
+  at_release:
+    full_suite:
+    - workflow: CI
+    - command: ./gradlew :core:routerEvalTest
 reversals:
 - trigger: work_added_under_a_finished_item
   to_role: initial
